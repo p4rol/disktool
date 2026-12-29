@@ -1,0 +1,3 @@
+# image: mbr-basic
+# init none takes only a table with no entries (D27).
+init none

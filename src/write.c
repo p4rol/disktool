@@ -247,7 +247,7 @@ dt_gpt_build(const struct dt_disk *d, struct dt_gptbuf *g, char *err,
 		return -1;
 	}
 	entlen = (size_t)d->gpt_nent * d->gpt_entsize;
-	g->entsect = (entlen + d->secsize - 1) / d->secsize;
+	g->entsect = dt_gpt_entsect(d);
 	g->pentlba = d->gpt_partlba;
 	g->balt = d->gpt_alt;
 	g->bentlba = d->gpt_alt - g->entsect;
@@ -477,6 +477,14 @@ outer_at(const struct dt_disk *d, int index)
  * DUID) is not compared. Filesystems are not compared: a format changes
  * them. dt_outer_equal compares the MBR or GPT, dt_label_equal the label.
  */
+/* The sectors of one copy of the GPT entries. */
+uint64_t
+dt_gpt_entsect(const struct dt_disk *d)
+{
+	return ((uint64_t)d->gpt_nent * d->gpt_entsize + d->secsize - 1) /
+	    d->secsize;
+}
+
 int
 dt_outer_equal(const struct dt_disk *want, const struct dt_disk *got,
     char *why, size_t size)

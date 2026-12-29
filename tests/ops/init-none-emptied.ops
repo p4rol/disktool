@@ -1,0 +1,10 @@
+# image: blank
+# A new MBR, emptied in the same queue: the disklabel of its OpenBSD entry
+# goes with the entry, so init none takes the MBR, and the disklabel is
+# looked for in sector 1 again.
+init mbr
+create mbr3 size=rest type=openbsd
+create a size=4M fs=none
+delete a
+delete mbr3
+init none

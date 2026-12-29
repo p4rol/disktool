@@ -1,0 +1,4 @@
+# image: blank
+# init none (D27): an MBR with no entries goes, with its boot code.
+init mbr
+init none

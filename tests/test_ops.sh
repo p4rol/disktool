@@ -131,6 +131,40 @@ if [ "$same" -eq 0 ] || [ "$rc" -ne 0 ] ||
 	fail=$((fail + 1))
 fi
 
+# init none on an image (D27): a GPT and an MBR with no entries become
+# zeros again, so the image is as blank.img; restore puts the table back.
+echo 'init none' >"$tmp/none.ops"
+for t in gpt mbr; do
+	n=$((n + 1))
+	cp "$tmp/img/blank.img" "$tmp/z.img"
+	rm -rf "$tmp/z.img.disktool"
+	echo "init $t" >"$tmp/t.ops"
+	echo z.img | ./disktool apply -f "$tmp/z.img" "$tmp/t.ops" \
+	    >"$tmp/write.out" 2>&1
+	echo z.img | ./disktool apply -f "$tmp/z.img" "$tmp/none.ops" \
+	    >>"$tmp/write.out" 2>&1
+	rc=$?
+	dir=$(ls -td "$tmp"/z.img.disktool/z.img.*/ | head -1)
+	if [ "$rc" -ne 0 ] || ! cmp -s "$tmp/img/blank.img" "$tmp/z.img" ||
+	    ! grep -q 'wrote zeros over sector 0' "$tmp/write.out" ||
+	    ! grep -q 'read back: the tables are as written' \
+	    "$tmp/write.out"; then
+		echo "FAIL init none of a new $t on an image:" >&2
+		cat "$tmp/write.out" >&2
+		fail=$((fail + 1))
+		continue
+	fi
+	n=$((n + 1))
+	T=$(echo "$t" | tr a-z A-Z)
+	if ! echo z.img | ./disktool restore "$dir" >"$tmp/restore.out" 2>&1 ||
+	    ! ./disktool show -f "$tmp/z.img" | head -1 | grep -q ", $T\$"; then
+		echo "FAIL restore after init none of a $t:" >&2
+		cat "$tmp/restore.out" >&2
+		./disktool show -f "$tmp/z.img" | head -3 >&2
+		fail=$((fail + 1))
+	fi
+done
+
 # A move of raw data on an image, for real (no filesystem, so no fsck):
 # the data is at the new place, and the journal is gone.
 n=$((n + 1))

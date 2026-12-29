@@ -19,6 +19,7 @@
  *
  *   size SECTORS [SECSIZE]          the image (sparse); first line
  *   mbr N TYPE START SIZE [active]  MBR entry N (0-3), TYPE in hex
+ *   mbrempty                        an MBR with no entries
  *   logical TYPE START SIZE         a logical partition in the extended
  *                                   one; its EBR is at START - 1 (the first
  *                                   EBR is at the start of the extended)
@@ -77,7 +78,7 @@ struct gptent {
 static uint64_t	 nsect;
 static uint32_t	 secsize = 512;
 static struct mbrent mbr[4], logical[MAXLOG];
-static int	 nlogical, gpt;
+static int	 nlogical, gpt, mbrempty;
 static struct gptent gptent[GPT_NENT];
 static uint64_t	 gptalt;
 static int	 haslabel;
@@ -490,6 +491,8 @@ main(int argc, char *argv[])
 			logical[nlogical].start = (uint32_t)num(w[2]);
 			logical[nlogical].size = (uint32_t)num(w[3]);
 			nlogical++;
+		} else if (strcmp(w[0], "mbrempty") == 0) {
+			mbrempty = 1;
 		} else if (strcmp(w[0], "gpt") == 0) {
 			gpt = 1;
 		} else if (strcmp(w[0], "gptpart") == 0 && n >= 5) {
@@ -575,7 +578,8 @@ main(int argc, char *argv[])
 		err(1, "ftruncate");
 	for (i = 0; i < nputs; i++)
 		copy_file(&puts_[i]);
-	if (gpt || mbr[0].used || mbr[1].used || mbr[2].used || mbr[3].used)
+	if (gpt || mbrempty || mbr[0].used || mbr[1].used || mbr[2].used ||
+	    mbr[3].used)
 		write_mbr();
 	if (gpt)
 		write_gpt();

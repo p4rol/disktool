@@ -1,0 +1,2 @@
+disktool: refuse-init-none-no-table.ops:3: init none: the disk has no table
+exit 1

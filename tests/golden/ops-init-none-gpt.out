@@ -1,0 +1,15 @@
+blank.img: 2 operations from init-none-gpt.ops; nothing is written
+Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
+
+1. init gpt
+   write a new GPT: a protective MBR with the boot code of /usr/mdec/mbr, usable sectors 34 to 65502, a new disk guid
+
+2. init none
+   write zeros over the GPT, which has no entries: the protective MBR (sector 0), the primary GPT (sectors 1 to 33) and the backup GPT (sectors 65503 to 65535)
+
+The disk after the queue:
+
+blank.img: 65536 sectors of 512 bytes (32.0M), no table
+
+  no disklabel (looked in sector 1)
+exit 0

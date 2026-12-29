@@ -658,7 +658,8 @@ static const char *help_text[] = {
 	    "on the disk row of an MBR or GPT with no entries: a new disk in "
 	    "one step. It asks first: data (one FFS partition) or boot (EFI "
 	    "system partition, the automatic layout, installboot)",
-	"d: delete the selected partition",
+	"d: delete the selected partition; on the disk row, delete a table "
+	    "with no entries",
 	"r: resize the selected partition (its start stays); on the disk "
 	    "row: use the space at the end of a disk that has grown",
 	"v: move the selected partition, with its data (its size stays)",
@@ -1441,8 +1442,35 @@ act_new(struct tui *t)
 static void
 act_delete(struct tui *t)
 {
-	char line[64], name[16], err[256];
+	const struct dt_disk *d = view(t);
+	char line[64], name[16], err[256], q[DT_INFOLEN];
+	const char *w;
 
+	/* On the disk row: init none, for a table with nothing in it (D27). */
+	if (t->rows[t->sel[t->cur]].kind == DT_ROW_DISK) {
+		w = d->table == DT_TAB_GPT ? "GPT" : "MBR";
+		if (d->table == DT_TAB_NONE) {
+			message(t, 1, "%s", "the disk has no table");
+			return;
+		}
+		if (d->nouter != 0) {
+			message(t, 1, "the %s has entries: delete them first, "
+			    "then d here takes the table away", w);
+			return;
+		}
+		if (d->haslabel) {
+			message(t, 1, "%s", "the disk has a disklabel: d here "
+			    "takes away only a table with nothing in it");
+			return;
+		}
+		snprintf(q, sizeof(q), "Delete the %s of %s? The disk then has "
+		    "no table.", w, base(t->disks[t->cur].name));
+		if (!ask(t, "delete the table", q))
+			return;
+		if (queue_line(t, "init none", err, sizeof(err)) == -1)
+			message(t, 1, "init none: %s", err);
+		return;
+	}
 	if (target(t, &t->rows[t->sel[t->cur]], name, sizeof(name)) == -1) {
 		message(t, 1, "%s", "select a partition to delete");
 		return;

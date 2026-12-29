@@ -1,0 +1,7 @@
+gpt-empty.img: 65536 sectors of 512 bytes (32.0M), GPT
+  GPT disk guid D15C7001-0000-4000-8000-000000000001, usable 34 to 65502, backup header 65535
+
+  GPT  type                       start         size           fs     notes
+  free                               34        65469    32.0M
+
+  no disklabel (looked in sector 1)

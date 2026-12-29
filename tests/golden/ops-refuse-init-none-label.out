@@ -1,0 +1,2 @@
+disktool: refuse-init-none-label.ops:3: init none: the disk has a disklabel: init none takes only a table with nothing in it
+exit 1

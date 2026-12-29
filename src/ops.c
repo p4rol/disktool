@@ -353,8 +353,11 @@ dt_op_parse(const char *line, struct dt_op *op, char *err, size_t esize)
 			op->table = DT_TAB_GPT;
 		else if (strcmp(words[1], "mbr") == 0)
 			op->table = DT_TAB_MBR;
+		else if (strcmp(words[1], "none") == 0)
+			op->table = DT_TAB_NONE;
 		else
-			return fail(err, esize, "%s", "init needs gpt or mbr");
+			return fail(err, esize, "%s", "init needs gpt, mbr or "
+			    "none");
 	} else if (op->kind == DT_OP_DUID) {
 		if (strcmp(words[1], "new") == 0) {
 			if (dt_new_duid(op->newduid, sizeof(op->newduid)) == -1)
@@ -1428,6 +1431,25 @@ op_init(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 {
 	uint64_t ent = 16384 / d->secsize;
 
+	/* init none takes away a table with no entries (D27). */
+	if (op->table == DT_TAB_NONE) {
+		if (d->table == DT_TAB_NONE)
+			return fail(err, esize, "%s", "the disk has no table");
+		if (d->nouter != 0)
+			return fail(err, esize, "the %s has entries: delete them "
+			    "first", what(d->table));
+		if (d->haslabel)
+			return fail(err, esize, "%s", "the disk has a disklabel: "
+			    "init none takes only a table with nothing in it");
+		d->table = DT_TAB_NONE;
+		d->newtable = 0;
+		d->obsd = -1;
+		d->bstart = 0;
+		d->bend = d->nsect;
+		/* With no table, the disklabel is in sector 1, as on a blank disk. */
+		d->labelsect = DOS_LABELSECTOR;
+		return 0;
+	}
 	/* A table with no entries is blank too: a used disk, emptied. */
 	if (d->haslabel || d->nouter != 0)
 		return fail(err, esize, "%s", "init needs a blank disk, or an "
@@ -4303,6 +4325,23 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 
 	switch (op->kind) {
 	case DT_OP_INIT:
+		if (op->table == DT_TAB_NONE && before->table == DT_TAB_GPT) {
+			k = (int)dt_gpt_entsect(before);
+			n = step(out, n, max, "write zeros over the GPT, which has "
+			    "no entries: the protective MBR (sector 0), the "
+			    "primary GPT (sectors 1 to %llu) and the backup GPT "
+			    "(sectors %llu to %llu)", (unsigned long long)
+			    (before->gpt_partlba + (uint64_t)k - 1),
+			    (unsigned long long)(before->gpt_alt - (uint64_t)k),
+			    (unsigned long long)before->gpt_alt);
+			break;
+		}
+		if (op->table == DT_TAB_NONE) {
+			n = step(out, n, max, "%s", "write zeros over sector 0: "
+			    "the MBR, which has no entries, and its boot code "
+			    "go");
+			break;
+		}
 		if (before->table != DT_TAB_NONE)
 			n = step(out, n, max, "this replaces the %s, which has no "
 			    "entries", what(before->table));

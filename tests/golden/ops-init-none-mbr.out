@@ -1,0 +1,15 @@
+blank.img: 2 operations from init-none-mbr.ops; nothing is written
+Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
+
+1. init mbr
+   write a new MBR with no entries, with the boot code of /usr/mdec/mbr
+
+2. init none
+   write zeros over sector 0: the MBR, which has no entries, and its boot code go
+
+The disk after the queue:
+
+blank.img: 65536 sectors of 512 bytes (32.0M), no table
+
+  no disklabel (looked in sector 1)
+exit 0

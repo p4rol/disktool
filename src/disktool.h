@@ -270,6 +270,7 @@ int		 dt_mbr_build(const struct dt_disk *, const uint8_t *, uint8_t *,
 int		 dt_gpt_build(const struct dt_disk *, struct dt_gptbuf *, char *,
 		    size_t);
 void		 dt_gpt_free(struct dt_gptbuf *);
+uint64_t	 dt_gpt_entsect(const struct dt_disk *);
 void		 dt_label_default(const struct dt_disk *, struct disklabel *);
 int		 dt_label_parse(const uint8_t *, uint32_t, struct disklabel *);
 void		 dt_label_fill(const struct dt_disk *, struct disklabel *);

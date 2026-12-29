@@ -1,0 +1,4 @@
+# image: blank
+# init none (D27): a GPT with no entries goes; the disk has no table.
+init gpt
+init none

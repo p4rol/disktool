@@ -1,0 +1,3 @@
+# image: gpt-empty
+# init none on a GPT with no entries, as read from the disk (D27).
+init none

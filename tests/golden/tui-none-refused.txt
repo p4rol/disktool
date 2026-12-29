@@ -1,0 +1,24 @@
+ disktool  mbr-empty-label.img  32.0M  MBR  duid 2424242424242424   disk 2 of 2
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x a        x                                                                   x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                     32.0M                 MBR, empty
+ free                                     32.0M
+ label                                    32.0M                 disklabel
+   a     4.2BSD                            4.0M
+   free                                   28.0M
+   c     unused                           32.0M
+
+
+
+
+
+
+
+
+
+
+ queue: empty                                                           preview
+ the disk has a disklabel: d here takes away only a table with nothing in it
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

@@ -1,0 +1,3 @@
+# image: mbr-empty-label
+# An MBR with no entries and a disklabel: init none refuses (D27).
+init none

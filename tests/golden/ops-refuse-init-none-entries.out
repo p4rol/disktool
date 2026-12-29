@@ -1,0 +1,2 @@
+disktool: refuse-init-none-entries.ops:3: init none: the MBR has entries: delete them first
+exit 1

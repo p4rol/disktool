@@ -483,6 +483,39 @@ rule7
 fs o ffs2
 detach
 
+# 13. init none (D27) on a disk: a GPT with no entries, then an MBR with
+# no entries, become zeros; the kernel sees no table; restore puts each
+# table back.
+for t in gpt mbr; do
+	name=init-none-$t
+	n=$((n + 1))
+	if [ "$t" = gpt ]; then
+		attach "$tmp/img/gpt-empty.img"
+	else
+		dd if=/dev/zero of="$tmp/blank32.img" bs=1m count=32 2>/dev/null
+		attach "$tmp/blank32.img"
+		echo 'init mbr' >"$tmp/q13"
+		apply "$tmp/q13" || { bad "init mbr fails"; cat "$tmp/apply.out" >&2; }
+		$SU ./disktool show -v "$vnd" >"$tmp/before.out"
+	fi
+	echo 'init none' >"$tmp/q13"
+	if ! apply "$tmp/q13"; then
+		bad "apply exits non-zero"
+		cat "$tmp/apply.out" >&2
+	fi
+	grep -q 'read back: the tables are as written' "$tmp/apply.out" ||
+	    bad "no read back line"
+	$SU ./disktool show -v "$vnd" >"$tmp/show.out"
+	head -1 "$tmp/show.out" | grep -q ', no table$' ||
+	    { bad "the disk still has a table"; head -3 "$tmp/show.out" >&2; }
+	left=$(tr -d '\000' <"$tmp/disk.img" | wc -c | tr -d ' ')
+	[ "$left" -eq 0 ] || bad "the image has $left bytes that are not zero"
+	echo "$vnd" | $DT restore "$(last_backup)" >"$tmp/restore.out" 2>&1 ||
+	    { bad "disktool restore fails"; cat "$tmp/restore.out" >&2; }
+	restored "init none of a $t"
+	detach
+done
+
 if [ "$fail" -ne 0 ]; then
 	echo "test_apply: $fail failures in $n tests" >&2
 	exit 1

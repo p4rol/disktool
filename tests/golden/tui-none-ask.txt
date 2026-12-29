@@ -1,0 +1,24 @@
+ disktool  gpt-empty.img  32.0M  GPT        gpt-empty.img  mbr-empty-label.img
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x                                                                              x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                     32.0M                 GPT, empty
+ free                                     32.0M
+
+
+        lq delete the table qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+        x                                                              x
+        x Delete the GPT of gpt-empty.img? The disk then has no table. x
+        x                                                              x
+        mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: yes   n: no qj
+
+
+
+
+
+
+
+ queue: empty                                                           preview
+ disk: GPT, no entries; 65536 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

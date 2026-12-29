@@ -786,6 +786,53 @@ covers(const uint8_t *s0, uint64_t nsect)
 	return 0;
 }
 
+/*
+ * init none: zeros over the table, which has no entries (D27). The backup
+ * GPT goes first and sector 0 last, as a new table is written the other
+ * way round.
+ */
+static int
+zero_outer(const struct dt_src *s, const struct dt_disk *now, char *err,
+    size_t esize)
+{
+	uint64_t from[2], count[2], k, ent;
+	uint8_t *z;
+	int i, n = 0;
+
+	if ((z = calloc(1, s->secsize)) == NULL)
+		return fail(err, esize, "%s", "out of memory");
+	if (now->table == DT_TAB_GPT) {
+		ent = dt_gpt_entsect(now);
+		from[n] = now->gpt_alt - ent;
+		count[n++] = ent + 1;
+		from[n] = 1;
+		count[n++] = now->gpt_partlba + ent - 1;
+	}
+	for (i = 0; i < n; i++) {
+		for (k = 0; k < count[i]; k++)
+			if (from[i] + k >= s->nsect ||
+			    dt_write(s, from[i] + k, 1, z) == -1) {
+				free(z);
+				return fail(err, esize, "%s: sector %llu cannot "
+				    "be written: %s", s->name, (unsigned long long)
+				    (from[i] + k), strerror(errno));
+			}
+		printf("   GPT: wrote zeros over the %s GPT (sectors %llu to "
+		    "%llu)\n", i == 0 ? "backup" : "primary",
+		    (unsigned long long)from[i],
+		    (unsigned long long)(from[i] + count[i] - 1));
+	}
+	if (dt_write(s, 0, 1, z) == -1 || fsync(s->fd) == -1) {
+		free(z);
+		return fail(err, esize, "%s: sector 0 cannot be written: %s",
+		    s->name, strerror(errno));
+	}
+	printf("   %s: wrote zeros over sector 0\n", now->table == DT_TAB_GPT ?
+	    "GPT: the protective MBR" : "MBR");
+	free(z);
+	return 0;
+}
+
 static int
 write_outer(const struct dt_src *s, const struct dt_disk *now,
     const struct dt_disk *next, const uint8_t *code, char *err, size_t esize)
@@ -796,6 +843,8 @@ write_outer(const struct dt_src *s, const struct dt_disk *now,
 	uint64_t zap[2];
 	int rc = -1, i;
 
+	if (next->table == DT_TAB_NONE)
+		return zero_outer(s, now, err, esize);
 	if ((old = malloc(s->secsize)) == NULL ||
 	    (s0 = malloc(s->secsize)) == NULL) {
 		free(old);

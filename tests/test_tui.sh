@@ -395,7 +395,22 @@ keys d o
 check now-queue
 keys q y
 
-# 15. With no terminal, disktool says so and stops.
+# 15. Delete a table (Phase 11, D27): d on the disk row of a GPT with no
+# entries asks, then queues init none. On a disk with no table, and on an
+# MBR with a disklabel, d says why not.
+start 80 24 screen-256color en_US.UTF-8 -f "gpt-empty.img" \
+    -f "mbr-empty-label.img"
+keys d
+check none-ask
+keys y
+check none-queued
+keys d
+check none-no-table
+keys Tab d
+check none-refused
+keys q y
+
+# 16. With no terminal, disktool says so and stops.
 n=$((n + 1))
 if ./disktool -f "$I/gpt-efi.img" </dev/null >"$tmp/notty.out" 2>&1 ||
     ! grep -q 'needs a terminal' "$tmp/notty.out"; then
