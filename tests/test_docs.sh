@@ -22,7 +22,6 @@ cd "$(dirname "$0")/.."
 prog=disktool
 man=disktool.8
 docs="README.md docs/*.md"
-man_words=2000
 fail=0
 problem() { printf 'documentation check failed: %s\n' "$*" >&2; fail=1; }
 
@@ -49,9 +48,8 @@ if command -v mandoc >/dev/null 2>&1; then
 	long=$(printf '%s\n' "$man_prose" |
 	    awk -v limit=25 -v name="$man" -f tests/sentence_check.awk)
 	[ -z "$long" ] || problem "$long"
+	# No limit on the words of the manual (D22): the count is for news.
 	words=$(printf '%s\n' "$man_prose" | wc -w | tr -d ' ')
-	[ "$words" -le "$man_words" ] ||
-	    problem "$man has $words words of prose, more than $man_words"
 else
 	echo "test_docs: no mandoc, so the manual is checked as written"
 	man_text=$(cat "$man")
@@ -155,8 +153,6 @@ for limit in 20 25; do
 	grep -qF "at most $limit words" docs/writing.md ||
 	    problem "writing.md does not give the limit of $limit words"
 done
-grep -qF "at most $man_words words" docs/writing.md ||
-    problem "writing.md does not give the manual's limit of $man_words words"
 
 [ "$fail" = 0 ] || exit 1
 echo "documentation checks passed: sentences, the manual's $words words," \

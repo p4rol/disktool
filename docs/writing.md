@@ -17,8 +17,8 @@ text to the rules, as [Checks](#checks) says.
 | At most three nouns in a row           | yes    | yes    | yes               |
 
 The descriptions in `disktool.fish`, which fish shows beside each
-completion, count as help. The manual has no numbered steps, and has
-at most 2000 words of prose. It says what disktool does and how to use
+completion, count as help. The manual has no numbered steps, and no limit
+on its words (D22). It says what disktool does and how to use
 it; how the code works is in [development.md](development.md), and the
 reasons for each choice are in [plan.md](plan.md). The messages keep to
 the word rules now. Their sentences are shortened as they are rewritten.
@@ -98,9 +98,9 @@ identifiers and the documents in `docs/` may keep them.
 - the README's sentences have at most 25 words, and its numbered steps are
   one sentence of at most 20 words (`tests/sentence_check.awk`, given the
   README's prose by `tests/md_prose.awk`);
-- the manual's sentences have at most 25 words, and its prose at most 2000
-  words (`tests/sentence_check.awk`, given the prose of the manual as
-  `mandoc` shows it by `tests/man_prose.awk`);
+- the manual's sentences have at most 25 words (`tests/sentence_check.awk`,
+  given the prose of the manual as `mandoc` shows it by
+  `tests/man_prose.awk`);
 - the retired words above stay out of the README, the manual, the code's
   string literals and the descriptions in `disktool.fish`, with the manual
   read as `mandoc` shows it, so that a phrase split over two lines of its

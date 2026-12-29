@@ -105,7 +105,7 @@ partition and the free space, with notes and warnings.
 .Xc
 Read the operations in
 .Ar file ,
-one on each line, and check each against the disk after the
+one on each line, and check each one against the disk after the
 operations before it.
 A
 .Ar file
@@ -145,7 +145,8 @@ does nothing else on that disk until you run
 A bar shows the selected disk from start to end; free space is blank.
 A table shows the entries of the MBR or GPT in disk order, with the
 disklabel partitions under the OpenBSD partition.
-A * marks the active MBR entry.
+A * after an MBR entry marks the active entry: the MBR boot code starts
+it.
 The line under the table shows the queue, then the notes of the selected
 row.
 The keys are as follows:
@@ -164,8 +165,11 @@ On the disk row, show the warnings.
 .It n
 A new partition in the selected free space.
 On a blank disk, a new disk in one step.
-It asks first: data or boot.
-The answer fills the form.
+It asks first what the disk is for.
+Data: one FFS partition, with no EFI system partition and no installboot.
+Boot: the table, an EFI system partition, the OpenBSD partition, the
+automatic layout and installboot.
+The form shows each field, and you can change them there.
 The fstab file of the new system goes in
 .Pa /tmp .
 .It d
