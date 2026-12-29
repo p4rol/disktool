@@ -2124,7 +2124,7 @@ each a release, in this order (D34).
 | Phase | Version | What | Days |
 |---|---|---|---|
 | 11 | 1.2.0 | Plugged-in disks; remove a table; four small fixes | 5 |
-| 12 | 1.3.0 | ext3 and ext4; a new UUID for a filesystem | 4 |
+| 12 | 1.3.0 | A new UUID for ext2, a new volume ID for FAT | 2 |
 | 13 | 1.4.0 | Find lost partitions | 8 |
 | 14 | 1.5.0 | Move the OpenBSD partition with all its letters (D6) | 8 |
 | 15 | 1.6.0 | Extended and logical MBR entries (optional) | 6 |
@@ -2153,6 +2153,9 @@ On the test VM (OpenBSD 8.0, e2fsprogs 1.47.3, dosfstools 4.1):
 - The kernel refuses ext4, read-only too, with "specified device does
   not match mounted device".
 - `tune2fs -U random` gives an ext4 image a new UUID.
+- So OpenBSD does not support ext3 or ext4: it mounts an ext3 as an
+  ext2, with no journal. disktool makes, checks, resizes and mounts
+  neither of them (D35, the user's choice on 2026-12-29).
 - `fatlabel` of dosfstools 4.1 has no option for the volume ID (the
   serial number of a FAT filesystem). The port mtools 4.0.50 has
   `mlabel -n`, which gives a new one.
@@ -2302,47 +2305,45 @@ The user plugs a USB stick into a machine that runs disktool: the tab
 and the pop-up come. The user unplugs it with an empty queue, then with
 a queue, and plugs it back. Then a different stick. Then 1.2.0.
 
-### Phase 12: ext3, ext4 and a new UUID (1.3.0, 4 days)
+### Phase 12: a new UUID or volume ID (1.3.0, 2 days)
+
+ext3 and ext4 are not in this phase, nor in a later one (D35). disktool
+shows them when it finds them, as now. It can delete them and move them
+as blocks, as it does for NTFS. Format, check, resize, relabel and mount
+refuse them already, for example "there is no check for ext4 in
+OpenBSD"; uuid refuses them too.
 
 **What you see.**
 
-- `format` takes `fs=ext3` and `fs=ext4`. disktool runs `mke2fs -t` of
-  e2fsprogs. Without e2fsprogs it refuses: "install e2fsprogs". ext2
-  stays with `newfs_ext2fs` of the base system.
-- `check` runs `e2fsck` on ext3 and ext4, `resize` runs `resize2fs`
-  (grow and shrink, as for ext2), and `relabel` runs `e2label`. Move and
-  copy work as for every filesystem, with a check after.
-- Mount: ext3 can be mounted (`o`, `mount=` and fstab), as the kernel
-  does it. The info box says that OpenBSD does not use its journal. ext4
-  cannot: "OpenBSD cannot mount ext4" (D28).
 - A new UUID: the relabel form (`e`) gets a second field, "new UUID"
-  (no or yes), and FILE gets the operation `uuid PART new`. ext2, ext3
-  and ext4: `tune2fs -U random`. FAT: `mlabel -n` of mtools (D29); it
-  gives a new volume ID. Without the tool: refused, with its name.
+  (no or yes), and FILE gets the operation `uuid PART new`.
+- ext2: `tune2fs -U random` of e2fsprogs. Without it: "install
+  e2fsprogs".
+- FAT: `mlabel -n` of mtools (D29); it gives a new volume ID. Without
+  it: "install mtools".
+- The info box shows the UUID of an ext2 and the volume ID of a FAT.
 
-**What changes.** `src/ops.c` (fs names, the rules, the operation
-`uuid`), `src/exec.c` (mke2fs, tune2fs, mlabel; backup ranges),
-`src/fsinfo.c` (the UUID and the feature flags in the info box),
-`src/tui.c` (the field), the manual, the README, the fish file.
+**What changes.** `src/ops.c` (the operation `uuid` and its rules),
+`src/exec.c` (tune2fs, mlabel; backup ranges), `src/fsinfo.c` (the UUID
+and the volume ID in the info box), `src/tui.c` (the field), the manual,
+the README, the fish file.
 
-**Backups.** A new UUID changes the superblock and its backups (ext), or
-the boot sector and its copy (FAT). The backup saves those ranges. An
-ext4 with `metadata_csum` and no `metadata_csum_seed` has a checksum in
-each group descriptor and inode that uses the UUID: tune2fs rewrites
-all of them. No backup can hold that, so disktool refuses it, and says
-why (D30).
+**Backups.** A new UUID changes the superblock and its backups (ext2),
+or the boot sector and its copy (FAT). The backup saves those ranges. A
+filesystem with `metadata_csum` and no `metadata_csum_seed` has a
+checksum in each group descriptor and inode that uses the UUID: tune2fs
+rewrites all of them. No backup can hold that, so disktool refuses it,
+and says why (D30).
 
 **Spikes (0.5 day).**
 
-- X1: an ext3 whose journal needs recovery (the flag `needs_recovery`):
-  does the kernel mount it, and what does `e2fsck` do.
 - U0: `mlabel -n` on a partition device: which sectors change.
-- U1: `tune2fs -U` on ext2, ext3 and ext4, with and without
-  `metadata_csum`: which sectors change.
+- U1: `tune2fs -U` on ext2, with and without `metadata_csum`: which
+  sectors change.
 
-**Tests.** Unit (the rules); FILE tests (format, check, resize, uuid,
-the refusals); a new root test, test_ext34.sh: format, check,
-resize, mount of ext3, the refusal of an ext4 mount, uuid, restore.
+**Tests.** Unit (the rules); FILE tests (uuid, and the refusals of ext3
+and ext4); a new root test, test_uuid.sh: uuid of ext2 and FAT with
+files, the checks after, restore.
 
 No gate: the root tests are the proof, as in Phase 5.
 
@@ -2372,7 +2373,8 @@ preview shows it, and Apply writes only the table.
 starts of old disks), it reads the few sectors that tell a filesystem:
 
 - FAT: the boot sector, sector 0;
-- ext2, ext3, ext4: the superblock, sector 2;
+- ext2, ext3, ext4: the superblock, sector 2 (`recover` writes the
+  table entry only, so a lost ext3 or ext4 comes back too, D35);
 - FFS1 and FFS2: the superblock at 8K and at 64K;
 - a disklabel: its magic number in sector 1 of an old OpenBSD
   partition, with its letters;
@@ -2497,13 +2499,14 @@ every proposal. They are in section 12 too.
 | D25 | Disks named on the command line, and `-f` | a plug opens no tab | a tab in every case |
 | D26 | A different disk under the name of an unplugged disk with a queue | ask before the old queue goes; no keeps it, and the new disk waits | drop the queue with a notice; keep both tabs |
 | D27 | `init none` | only a table with no entries and no disklabel | also a table with entries (which then go) |
-| D28 | ext4 | format, check, resize, relabel and uuid with e2fsprogs; mount refused, as the kernel refuses it | no ext4 at all; ext3 only |
+| D28 | ext4 | replaced by D35 on 2026-12-29: no ext3 or ext4 | format, check, resize, relabel and uuid with e2fsprogs; mount refused |
 | D29 | A new FAT volume ID | `mlabel -n` from the port mtools, when installed | own code that writes the 4 bytes (against rule 6, as in D17); ext only |
 | D30 | A new UUID with `metadata_csum` | refused, unless the filesystem has `metadata_csum_seed` | allowed with no backup of the checksums |
 | D31 | Find lost partitions | key `L`; the free space; the quick search; `recover` writes the table only | key `x`; the whole disk always; also a search of every sector |
 | D32 | Move of the OpenBSD partition | only with nothing on the disk in use; `installboot` again on a disk that boots by MBR | also with letters mounted (not safe) |
 | D33 | Logical MBR entries | Phase 15, optional, last | drop them from the plan |
 | D34 | The order of the phases | 11, 12, 13, 14, 15 | 14 before 13; 11 only, then stop |
+| D35 | ext3 and ext4 | none, as OpenBSD does not support them (the user's choice, 2026-12-29): shown, deleted and moved as blocks; found by Phase 13; every other operation refused | ext3 as an ext2 with no journal, and ext4 with e2fsprogs (D28) |
 
 #### Risks
 
@@ -2511,12 +2514,11 @@ every proposal. They are in section 12 too.
 |---|---|
 | The helper costs CPU or misses a quick unplug and plug | one sysctl every 2 seconds is small; the DUID tells the same disk from a different one |
 | A disk is read while it attaches, and the read fails | the tab shows "cannot be read (why)", as a refresh does, and the next change reads it again |
-| The kernel mounts an ext3 whose journal needs recovery, and loses data | X1 first; refused if so, with "run check first" |
 | A quick search finds false filesystems in old data | each find must pass the checks of its superblock; the list says what it found; `recover` writes no data, and `restore` puts the table back |
 | A power cut in the middle of a move of the whole OpenBSD partition | the journal of Phase 6; the crash test; gate G6 |
 | A logical chain that other systems read in another way | fdisk as the reference; Phase 15 is optional |
 
-Phases 11 to 14 are about 25 working days; Phase 15 adds about 6.
+Phases 11 to 14 are about 23 working days; Phase 15 adds about 6.
 
 Phases 0 to 6 are the core: about 57 working days. With Phases 7 and 9 it is
 about 68 days; Phase 8 adds about 8 more.
@@ -2553,8 +2555,8 @@ Phases 11 to 15 (section 9) plan most of the items below.
   reads each range back already.
 - From the comparison with GParted (2026-12-28), not in Phase 10:
   extended and logical MBR entries; a search for lost partitions (data
-  rescue); ext3 and ext4 with the e2fsprogs port; a new UUID for FAT and
-  ext2; FFS shrink stays out of scope (D3).
+  rescue); a new UUID for FAT and ext2; FFS shrink stays out of scope
+  (D3). ext3 and ext4 stay out too (D35).
 
 ## 12. Decisions
 
@@ -2593,10 +2595,11 @@ choices" keeps what was not chosen.
 | D25 | Disks named on the command line, and `-f` | a plug opens no tab | a tab in every case |
 | D26 | A different disk under the name of an unplugged disk with a queue | ask before the old queue goes; no keeps it, and the new disk waits | drop the queue with a notice; keep both tabs |
 | D27 | `init none` | only a table with no entries and no disklabel | also a table with entries (which then go) |
-| D28 | ext4 | format, check, resize, relabel and uuid with e2fsprogs; mount refused, as the kernel refuses it | no ext4 at all; ext3 only |
+| D28 | ext4 | replaced by D35 on 2026-12-29: no ext3 or ext4 | format, check, resize, relabel and uuid with e2fsprogs; mount refused |
 | D29 | A new FAT volume ID | `mlabel -n` from the port mtools, when installed | own code that writes the 4 bytes (against rule 6, as in D17); ext only |
 | D30 | A new UUID with `metadata_csum` | refused, unless the filesystem has `metadata_csum_seed` | allowed with no backup of the checksums |
 | D31 | Find lost partitions | key `L`; the free space; the quick search; `recover` writes the table only | key `x`; the whole disk always; also a search of every sector |
 | D32 | Move of the OpenBSD partition | only with nothing on the disk in use; `installboot` again on a disk that boots by MBR | also with letters mounted (not safe) |
 | D33 | Logical MBR entries | Phase 15, optional, last | drop them from the plan |
 | D34 | The order of the phases | 11, 12, 13, 14, 15 | 14 before 13; 11 only, then stop |
+| D35 | ext3 and ext4 | none, as OpenBSD does not support them (the user's choice, 2026-12-29): shown, deleted and moved as blocks; found by Phase 13; every other operation refused | ext3 as an ext2 with no journal, and ext4 with e2fsprogs (D28) |
