@@ -1,0 +1,2 @@
+disktool: refuse-not-free.ops:3: create f at=65600 size=1M: sector 65600 is not in free space
+exit 1

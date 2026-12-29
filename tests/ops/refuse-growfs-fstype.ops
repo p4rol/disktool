@@ -1,0 +1,5 @@
+# image: mbr-basic
+# growfs grows 4.2BSD partitions only: it reads the fstype in the label.
+delete b
+type a fstype=ext2fs
+resize a size=rest

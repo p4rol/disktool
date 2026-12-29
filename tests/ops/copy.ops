@@ -1,0 +1,7 @@
+# image: mbr-basic
+# Copies of letters: FFS1 and ext2 on this disk, and from another image
+# its FFS2 a and its FAT32 entry (to a letter).
+copy d to=f
+copy e to=g at=600000
+copy gpt-efi.img:a to=h
+copy gpt-efi.img:gpt0 to=i

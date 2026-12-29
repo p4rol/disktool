@@ -1,0 +1,8 @@
+# image: mbr-basic
+# Moves of letters: FFS1 up by whole chunks, ext2 down by less than a
+# chunk (each chunk goes in the journal first), swap in the tables only,
+# and a, whose first 8K hold the disklabel sector.
+move d at=400000
+move e at=262100
+move b at=600000
+move a at=65600

@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFISYxa   xb /srv        x                                                   x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Plq apply: the steps qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ dx                                                                          x
+ Gx Apply runs these steps when you press y and type the name of the disk.   x
+ Gx                                                                          x
+  x Before it writes, Apply saves the tables of gpt-efi.img in a folder      x
+  x   next to the image.                                                     x
+  x                                                                          x
+  x 1. create b size=100M at=149504 fs=ffs2 mount=/srv                       x
+  x    disklabel: add b: offset 149504, size 204800 (100.0M), fstype 4.2BSD  x
+  x    clear the first 512K, so that no old superblock is found (not the     x
+  x      disklabel sector, if it is there)                                   x
+  x    newfs -O 2 gpt-efi.img:b                                              x
+  x    fstab: add 5555555555555555.b /srv ffs rw 1 2 (with a backup of       x
+  x      /etc/fstab)                                                         x
+  x                                                                          x
+  mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: apply   q: close qj
+
+ queue (1): create b size=100M at=149504 fs=ffs2 mount=/srv             preview
+
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

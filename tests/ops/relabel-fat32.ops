@@ -1,0 +1,3 @@
+# image: gpt-efi
+# relabel of the FAT32 by its letter, which comes from GPT 0.
+relabel i label=EFI

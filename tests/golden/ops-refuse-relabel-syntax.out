@@ -1,0 +1,2 @@
+disktool: refuse-relabel-syntax.ops:3: relabel e: relabel needs label= (label="" clears the label)
+exit 1

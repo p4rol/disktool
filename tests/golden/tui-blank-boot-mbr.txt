@@ -1,0 +1,24 @@
+ disktool  blank.img  32.0M  new MBR  duid <new duid>
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x  xa /                                                                        x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                     32.0M                 new MBR
+ MBR 3*  A6 OpenBSD                       31.0M                 new
+   a     4.2BSD        ffs2  /            31.0M                 new ffs2
+   c     unused                           32.0M
+
+
+
+
+
+
+
+
+
+
+
+
+ queue (4): init mbr; create mbr3 size=rest type=openbsd active=yes...  preview
+ queued 4 operations: a new disk
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

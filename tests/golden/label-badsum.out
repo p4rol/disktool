@@ -1,0 +1,8 @@
+label-badsum.img: 1048576 sectors of 512 bytes (512.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      1048512   512.0M         no disklabel
+
+  no disklabel (looked in sector 65)
+
+  warning: the disklabel in sector 65 has a wrong checksum; it is not used

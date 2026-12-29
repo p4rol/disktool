@@ -1,0 +1,24 @@
+ disktool  gpt-grown.img  1.0G  GPT  duid 6666666666666666
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x ax                                                                           x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                      1.0G                 GPT; 1 warning
+ GPT 0   OpenBSD                         512.0M                 disklabel
+   a     4.2BSD                           32.0M
+   free                                  480.0M
+   c    lq use the new space qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+        x                                                              x
+        x Use the space at the end of the disk? This queues:           x
+        x   gpt-fix-end; resize gpt0 size=rest; resize a size=rest.    x
+        x                                                              x
+        mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: yes   n: no qj
+
+
+
+
+
+
+ queue: empty                                                           preview
+ disk: GPT; 2097152 sectors of 512 bytes; 1 warning: press i to read it
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

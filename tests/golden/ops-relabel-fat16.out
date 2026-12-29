@@ -1,0 +1,25 @@
+mbr-efi.img: 1 operation from relabel-fat16.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-efi.img in /var/backups/disktool/.
+
+1. relabel mbr0 label=BOOT
+   save the sectors that hold the label in the backup
+   fatlabel mbr-efi.img:i "BOOT"
+   read the label back: "BOOT"
+   fsck_msdos -n mbr-efi.img:i
+
+The disk after the queue:
+
+mbr-efi.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2222222222222222
+
+  MBR  type                       start         size           fs     notes
+  0    EF EFI System                 64        65536    32.0M  fat16  queued: new label; letter i in the disklabel; label "BOOT"
+  3*   A6 OpenBSD                 65600       982976   480.0M         holds the disklabel
+
+  disklabel in sector 65601: OpenBSD area 65600 to 1048576 (480.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         65600        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      1048576   512.0M
+  i    MSDOS             64        65536    32.0M  fat16    300.5K    31.4M               from MBR 0; label "BOOT"
+  free               131136       917440   448.0M
+exit 0

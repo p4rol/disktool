@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFISYxa   x                                                                  x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 GPT
+ GPT 0   EFI System    fat32              40.0M  301.0K   39.1M letter i
+ GPT 1   OpenBSD                         472.0M                 disklabel
+   i     MSDOS         fat32              40.0M  301.0K   39.1M from GPT 0
+   a     4.2BSD        ffs2               32.0M  324.0K   31.6M
+   free                                  440.0M
+   c     unused                          512.0M
+
+
+
+
+
+
+
+
+
+ queue (1): create b size=100M at=149504 fs=ffs2 ...  the disk now (p: preview)
+ the disk as it is now
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

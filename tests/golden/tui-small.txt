@@ -1,0 +1,20 @@
+
+
+
+
+
+
+
+
+
+disktool needs 80 x 24 at least; this terminal is 60 x 20.
+
+Make it larger, or press q to quit.
+
+
+
+
+
+
+
+

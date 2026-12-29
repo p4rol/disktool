@@ -1,0 +1,27 @@
+gpt-grown.img: 3 operations from grown-gpt.ops; nothing is written
+Before it writes, Apply saves the tables of gpt-grown.img in /var/backups/disktool/.
+
+1. gpt-fix-end
+   GPT: the backup header from sector 1048575 to the last sector, 2097151; usable sectors 34 to 2097118 (they were 34 to 1048542)
+   GPT: the protective MBR covers the disk to its end
+
+2. resize gpt0 size=rest
+   GPT: entry 0: sectors 64 to 2097118 (1024.0M; it was 512.0M)
+   disklabel: OpenBSD area 64 to 2097119 (it was 64 to 1048543)
+
+3. resize a size=rest
+   disklabel: a: size 65536 to 2097055 (32.0M to 1024.0M)
+
+The disk after the queue:
+
+gpt-grown.img: 2097152 sectors of 512 bytes (1.0G), GPT
+  duid 6666666666666666
+
+  GPT  type                       start         size           fs     notes
+  0    OpenBSD                       64      2097055  1024.0M         queued: new size; holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097119 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64      2097055  1024.0M                                         queued: new size
+  c    unused             0      2097152     1.0G
+exit 0

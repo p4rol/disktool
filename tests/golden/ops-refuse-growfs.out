@@ -1,0 +1,2 @@
+disktool: refuse-growfs.ops:5: resize a size=60%: a holds ffs2: growfs adds whole cylinder groups of 32.0M only, so a must be 64.0M (131072 sectors) at least
+exit 1

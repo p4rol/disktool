@@ -1,0 +1,3 @@
+# image: mbr-basic
+# No tool makes FFS smaller.
+resize d size=16M

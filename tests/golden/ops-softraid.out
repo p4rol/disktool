@@ -1,0 +1,37 @@
+softraid.img: 4 operations from softraid.ops; nothing is written
+Before it writes, Apply saves the tables of softraid.img in /var/backups/disktool/.
+
+1. softraid a level=crypto
+   clear the old softraid metadata of softraid.img:a (RAID 1, chunk 2 of 2): sectors 16 to 79 of it, so that bioctl makes a new volume
+   bioctl -C force -c C -l softraid.img:a softraid0: a new CRYPTO volume of 63.7M, as a new disk
+   bioctl asks for the new passphrase twice, on the terminal
+
+2. softraid e level=raid1 with=f
+   clear the old softraid metadata of softraid.img:f (RAID 1, chunk 1 of 2): sectors 16 to 79 of it, so that bioctl makes a new volume
+   bioctl -C force -c 1 -l softraid.img:e,softraid.img:f softraid0: a new RAID 1 volume of 31.7M, as a new disk
+
+3. create g size=8M fstype=RAID
+   disklabel: add g: offset 460800, size 16384 (8.0M), fstype RAID
+
+4. softraid g level=crypto passfile=/etc/softraid.pass
+   bioctl -C force -c C -p /etc/softraid.pass -l softraid.img:g softraid0: a new CRYPTO volume of 7.7M, as a new disk
+
+The disk after the queue:
+
+softraid.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2222222222222222
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      1048512   512.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    RAID              64       131072    64.0M                                         queued: a chunk of a new softraid volume; softraid RAID 1, chunk 2 of 2
+  c    unused             0      1048576   512.0M
+  d    RAID          131136        65536    32.0M                                         softraid CRYPTO, chunk 1 of 1
+  e    RAID          196672        65536    32.0M                                         queued: a chunk of a new softraid volume; no softraid metadata
+  f    RAID          262208        65536    32.0M                                         queued: a chunk of a new softraid volume; softraid RAID 1, chunk 1 of 2; softraid metadata version 5, not 6
+  g    RAID          460800        16384     8.0M                                         queued: new; queued: a chunk of a new softraid volume
+  h    RAID          327744       131072    64.0M                                         softraid RAID 1, chunk 1 of 2
+  free               477184       571392   279.0M
+exit 0

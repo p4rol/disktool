@@ -1,0 +1,3 @@
+# image: gpt-efi
+# A FAT label has 11 characters at most.
+relabel i label=TWELVECHARSX

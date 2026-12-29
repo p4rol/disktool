@@ -1,0 +1,24 @@
+no-label.img: 1 operation from no-label.ops; nothing is written
+Before it writes, Apply saves the tables of no-label.img in /var/backups/disktool/.
+
+1. create a size=rest
+   disklabel: write a new disklabel in sector 65601, OpenBSD area 65600 to 1048576, with a new duid
+   disklabel: i is MBR entry 0, as the kernel shows it
+   disklabel: add a: offset 67584, size 980992 (479.0M), fstype 4.2BSD
+   clear the first 512K, so that no old superblock is found (not the disklabel sector, if it is there)
+   newfs -O 2 no-label.img:a
+
+The disk after the queue:
+
+no-label.img: 1048576 sectors of 512 bytes (512.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        65536    32.0M         letter i in the disklabel
+  3*   A6 OpenBSD                 65600       982976   480.0M         holds the disklabel
+
+  new disklabel in sector 65601: OpenBSD area 65600 to 1048576 (480.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         67584       980992   479.0M  ffs2                                   queued: new, with ffs2
+  c    unused             0      1048576   512.0M
+  i    ext2fs            64        65536    32.0M                                         from MBR 0
+exit 0

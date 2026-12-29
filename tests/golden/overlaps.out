@@ -1,0 +1,18 @@
+overlaps.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 1414141414141414
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        65536    32.0M  ext2   letter g in the disklabel; label "testext"
+  3*   A6 OpenBSD                 65600       917504   448.0M         holds the disklabel
+  free                           983104        65472    32.0M
+
+  disklabel in sector 65601: OpenBSD area 65600 to 983104 (448.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         65600       131072    64.0M                                         overlaps d
+  c    unused             0      1048576   512.0M
+  d    4.2BSD        131072       131072    64.0M                                         overlaps a
+  e    4.2BSD        950000        65536    32.0M                                         partly outside the OpenBSD area
+  f    4.2BSD       1040000        16384     8.0M                                         stale: no entry of the table; goes past the end of the disk
+  g    ext2fs            64        65536    32.0M  ext2       1.0M    31.0M               from MBR 0; label "testext"
+  free               262144       687856   335.9M

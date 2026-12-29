@@ -1,0 +1,8 @@
+# image: softraid
+# A CRYPTO volume on a (its old RAID 1 metadata goes), a RAID 1 of e and f
+# (f holds old metadata), and a CRYPTO volume with a passphrase file on a
+# new RAID partition.
+softraid a level=crypto
+softraid e level=raid1 with=f
+create g size=8M fstype=RAID
+softraid g level=crypto passfile=/etc/softraid.pass

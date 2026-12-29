@@ -1,0 +1,2 @@
+disktool: refuse-ffs-smaller.ops:3: resize d size=16M: d holds ffs1: no tool makes FFS smaller, only larger
+exit 1

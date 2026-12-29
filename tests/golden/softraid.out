@@ -1,0 +1,20 @@
+softraid.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2222222222222222
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      1048512   512.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    RAID              64       131072    64.0M                                         softraid RAID 1, chunk 2 of 2
+       softraid uuid 00112233445566778899aabbccddeedc, volume of 130544 sectors from sector 528, last attached as sd4
+  c    unused             0      1048576   512.0M
+  d    RAID          131136        65536    32.0M                                         softraid CRYPTO, chunk 1 of 1
+       softraid uuid 00112233445566778899aabbccddeedd, volume of 65008 sectors from sector 528, last attached as sd5
+  e    RAID          196672        65536    32.0M                                         no softraid metadata
+  f    RAID          262208        65536    32.0M                                         softraid RAID 1, chunk 1 of 2; softraid metadata version 5, not 6
+       softraid uuid 00112233445566778899aabbccddeede, volume of 65008 sectors from sector 528, last attached as sd6
+  h    RAID          327744       131072    64.0M                                         softraid RAID 1, chunk 1 of 2
+       softraid uuid 00112233445566778899aabbccddeedc, volume of 130544 sectors from sector 528, last attached as sd4
+  free               458816       589760   288.0M

@@ -1,0 +1,47 @@
+mbr-basic.img: 6 operations from resize.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-basic.img in /var/backups/disktool/.
+
+1. resize e size=16M
+   e2fsck -f -p mbr-basic.img:e (resize2fs needs a checked filesystem)
+   resize2fs mbr-basic.img:e 16384K
+   disklabel: e: size 65536 to 32768 (32.0M to 16.0M)
+   e2fsck -f -n mbr-basic.img:e
+
+2. resize e size=rest
+   e2fsck -f -p mbr-basic.img:e (resize2fs needs a checked filesystem)
+   disklabel: e: size 32768 to 1834944 (16.0M to 896.0M)
+   resize2fs mbr-basic.img:e 917472K
+   e2fsck -f -n mbr-basic.img:e
+
+3. delete b
+   disklabel: delete b (offset 65600, size 131072)
+
+4. resize a size=70%
+   fsck_ffs -f -p mbr-basic.img:a (growfs needs a clean filesystem)
+   disklabel: a: size 65536 to 137625 (32.0M to 67.2M)
+   growfs -y mbr-basic.img:a (the filesystem gets 64.0M: growfs adds whole cylinder groups only)
+   fsck_ffs -p mbr-basic.img:a (growfs leaves the filesystem not clean)
+
+5. create b size=rest fs=swap
+   disklabel: add b: offset 139264, size 57408 (28.0M), fstype swap
+
+6. resize b size=8M
+   disklabel: b: size 57408 to 16384 (28.0M to 8.0M)
+
+The disk after the queue:
+
+mbr-basic.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 1111111111111111
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64       137625    67.2M  ffs2                                   queued: new size
+  b    swap          139264        16384     8.0M                                         queued: new
+  c    unused             0      2097152     1.0G
+  d    4.2BSD        196672        65536    32.0M  ffs1     324.0K    31.6M
+  e    ext2fs        262208      1834944   896.0M  ext2                                   queued: new size; label "testext"
+  free               155648        41024    20.0M
+exit 0

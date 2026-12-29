@@ -1,0 +1,16 @@
+gpt-bad-primary.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 7777777777777777
+  label type "SCSI disk", pack "test image"
+  GPT disk guid D15C7001-0000-4000-8000-000000000001, usable 34 to 1048542, backup header 1048575
+
+  GPT  type                       start         size           fs     notes
+  0    OpenBSD                       64      1048479   512.0M         holds the disklabel
+       type 824CC7A0-36A8-11E3-890A-952519AD3F61 guid 5E1F0000-0000-4000-8000-000000000001 attrs 0x0
+
+  disklabel in sector 65: OpenBSD area 64 to 1048543 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free                65600       982943   480.0M
+
+  warning: the primary GPT is damaged (header CRC is wrong at sector 1); the backup is shown

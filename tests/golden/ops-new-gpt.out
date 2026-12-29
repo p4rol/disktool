@@ -1,0 +1,48 @@
+blank.img: 6 operations from new-gpt.ops; nothing is written
+Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
+
+1. init gpt
+   write a new GPT: a protective MBR with the boot code of /usr/mdec/mbr, usable sectors 34 to 65502, a new disk guid
+
+2. create gpt0 size=8M type=efi fs=fat16 name="EFI system" label=EFISYS
+   GPT: add entry 0: sectors 2048 to 18431 (8.0M), type EFI System, name "EFI system"
+   clear the first 512K, so that no old superblock is found
+   newfs_msdos -F 16 -c 1 -a 64 -L EFISYS <the letter that the kernel shows for GPT 0>
+   fsck_msdos -n <the letter that the kernel shows for GPT 0> (newfs_msdos can exit 0 on a bad filesystem)
+
+3. create gpt1 size=rest type=openbsd name=OpenBSD
+   GPT: add entry 1: sectors 18432 to 65502 (23.0M), type OpenBSD, name "OpenBSD"
+
+4. create a size=8M mount=/
+   disklabel: write a new disklabel in sector 18433, OpenBSD area 18432 to 65503, with a new duid
+   disklabel: i is GPT entry 0, as the kernel shows it
+   disklabel: add a: offset 18432, size 16384 (8.0M), fstype 4.2BSD
+   clear the first 512K, so that no old superblock is found (not the disklabel sector, if it is there)
+   newfs -O 2 blank.img:a
+   fstab: add <new duid>.a / ffs rw 1 2 (with a backup of /etc/fstab)
+
+5. create b size=4M fs=swap
+   disklabel: add b: offset 34816, size 8192 (4.0M), fstype swap
+
+6. create d size=rest mount=/home
+   disklabel: add d: offset 43008, size 22495 (11.0M), fstype 4.2BSD
+   clear the first 512K, so that no old superblock is found (not the disklabel sector, if it is there)
+   newfs -O 2 blank.img:d
+   fstab: add <new duid>.d /home ffs rw 1 2 (with a backup of /etc/fstab)
+
+The disk after the queue:
+
+blank.img: 65536 sectors of 512 bytes (32.0M), new GPT
+
+  GPT  type                       start         size           fs     notes
+  0    EFI System                  2048        16384     8.0M  fat16  queued: new, with fat16; name "EFI system"; letter i in the disklabel; label "EFISYS"
+  1    OpenBSD                    18432        47071    23.0M         queued: new; name "OpenBSD"; holds the disklabel
+
+  new disklabel in sector 18433: OpenBSD area 18432 to 65503 (23.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         18432        16384     8.0M  ffs2                      /            queued: new, with ffs2
+  b    swap           34816         8192     4.0M                                         queued: new
+  c    unused             0        65536    32.0M
+  d    4.2BSD         43008        22495    11.0M  ffs2                      /home        queued: new, with ffs2
+  i    MSDOS           2048        16384     8.0M                                         from GPT 0
+exit 0

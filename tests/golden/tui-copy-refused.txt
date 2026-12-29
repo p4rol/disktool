@@ -1,0 +1,24 @@
+ disktool  mbr-basic.img  1.0G  MBR  duid 1111111111111111          disk 1 of 2
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x axb swxd x      xe x                                                         x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Partlq copy qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ diskx                                                                    x
+ MBR x A new partition of 32.0M, with the data of e, in free space of     x
+   a x   the disk you choose. Start: empty for the first free space       x
+   b x   where it fits.                                                   x
+   d x                                                                    x
+   frx          disk: < gpt-efi.img >                                     x
+   e x new partition: d                                                   x
+   frx  start sector:                                                     x
+   c x                                                                    x
+     x mbr-basic.img: its queue is not empty: apply it first, as a copy   x
+     x   reads the disk as it is now                                      x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+ queue (1): move e at=467008                                            preview
+ e: queued: new start; label "testext"
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

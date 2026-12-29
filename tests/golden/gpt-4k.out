@@ -1,0 +1,15 @@
+gpt-4k.img: 262144 sectors of 4096 bytes (1.0G), GPT
+  duid 8888888888888888
+  label type "SCSI disk", pack "test image"
+  GPT disk guid D15C7001-0000-4000-8000-000000000001, usable 6 to 262138, backup header 262143
+
+  GPT  type                       start         size           fs     notes
+  0    OpenBSD                        8       262131  1023.9M         holds the disklabel
+       type 824CC7A0-36A8-11E3-890A-952519AD3F61 guid 5E1F0000-0000-4000-8000-000000000001 attrs 0x0
+
+  disklabel in sector 9: OpenBSD area 8 to 262139 (1023.9M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD             8        16384    64.0M
+  b    swap           16392        16384    64.0M
+  c    unused             0       262144     1.0G
+  free                32776       229363   895.9M

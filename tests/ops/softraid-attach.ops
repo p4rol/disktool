@@ -1,0 +1,5 @@
+# image: softraid
+# The CRYPTO volume of d, attached again with a passphrase file, and the
+# RAID 1 volume of a and h.
+attach d passfile=/etc/softraid.pass
+attach a with=h

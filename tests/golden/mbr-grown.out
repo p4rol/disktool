@@ -1,0 +1,16 @@
+mbr-grown.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 7777777777777777
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      1048512   512.0M         holds the disklabel
+  free                          1048576      1048576   512.0M
+
+  disklabel in sector 65: OpenBSD area 64 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      1048576   512.0M
+  d    ext2fs         65600        65536    32.0M  ext2       1.0M    31.0M               label "testext"
+  free               131136       917440   448.0M
+
+  warning: c ends at sector 1048575, before the end of the disk (2097151): the disk may have grown

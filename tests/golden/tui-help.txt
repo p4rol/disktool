@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqlq help qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkqk
+x x                                                                          x x
+mqx disktool 1.1.0 shows the partitions of the disks, and makes a queue of   xqj
+ Px   changes. Apply shows the steps of the queue; y in that box runs them,  x
+ dx   after you type the name of the disk. A * after an MBR entry marks the  x
+ Gx   active entry: the MBR boot code starts it.                             x
+ Gx                                                                          x
+  x up, down, k, j: select a row                                             x
+  x page up, page down, home, end: move by more rows                         x
+  x tab, right, l: the next disk; shift-tab, left, h: the disk before        x
+  x enter, i: all that disktool knows about the selected row; on the disk    x
+  x   row, the warnings                                                      x
+  x                                                                          x
+  x n: a new partition in the selected free space; on a blank disk, or on    x
+  x   the disk row of an MBR or GPT with no entries: a new disk in one       x
+  x   step. It asks first: data (one FFS partition) or boot (EFI system      x
+  x   partition, the automatic layout, installboot)                          x
+  x d: delete the selected partition                                         x
+  x r: resize the selected partition (its start stays); on the disk row:     x
+  x   use the space at the end of a disk that has grown                      x
+ qx                                                                         .xw
+ imqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq up/down: scroll   q: close qj
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

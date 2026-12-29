@@ -1,0 +1,2 @@
+disktool: refuse-move-openbsd.ops:3: move mbr3 at=128: MBR 3 is the OpenBSD partition: a move of it, with its disklabel and all its letters, is not in this release
+exit 1

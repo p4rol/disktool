@@ -1,0 +1,24 @@
+ disktool  apply.img  32.0M  GPT
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x                                                                              x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                     32.0M                 GPT, empty
+ free                                     32.0M
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ queue: empty                                                           preview
+ applied; backup: IMG/apply.img.disktool/apply.img.
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

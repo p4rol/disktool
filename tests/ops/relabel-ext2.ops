@@ -1,0 +1,4 @@
+# image: mbr-basic
+# relabel of ext2, with a blank in the label; then the label cleared.
+relabel e label="linux data"
+relabel e label=""

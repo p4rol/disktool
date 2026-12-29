@@ -1,0 +1,2 @@
+disktool: refuse-duid-no-label.ops:3: duid new: the disk has no disklabel, which holds the DUID
+exit 1

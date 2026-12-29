@@ -1,0 +1,7 @@
+# image: blank
+# A new MBR on a blank disk, the OpenBSD partition active.
+init mbr
+create mbr0 size=4M type=0c fs=fat16 label=DOS
+create mbr3 size=rest type=openbsd active=yes
+create a size=50% fs=ffs1
+create d size=rest fstype=ext2fs mount=/linux

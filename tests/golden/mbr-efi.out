@@ -1,0 +1,14 @@
+mbr-efi.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2222222222222222
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  0    EF EFI System                 64        65536    32.0M  fat16  letter i in the disklabel; label "TESTFAT16"
+  3*   A6 OpenBSD                 65600       982976   480.0M         holds the disklabel
+
+  disklabel in sector 65601: OpenBSD area 65600 to 1048576 (480.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         65600        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      1048576   512.0M
+  i    MSDOS             64        65536    32.0M  fat16    300.5K    31.4M               from MBR 0; label "TESTFAT16"
+  free               131136       917440   448.0M

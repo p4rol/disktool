@@ -1,0 +1,9 @@
+gpt-ee-start.img: 1048576 sectors of 512 bytes (512.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  0    EE EFI GPT                     2      1048575   512.0M
+
+  no disklabel (looked in sector 1)
+
+  warning: the 0xEE entry does not start at sector 1; OpenBSD reads the MBR and ignores any GPT
+  warning: MBR entry 0 goes past the end of the disk

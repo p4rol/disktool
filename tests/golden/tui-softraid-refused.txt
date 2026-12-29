@@ -1,0 +1,24 @@
+ disktool  softraid.img  512.0M  MBR  duid 2222222222222222
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x a        xd   xe   xf  xh        x                                           x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disklq softraid qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ MBR x                                                                    x
+   a x A new softraid volume on e, of fstype RAID. RAID 1: the other      x
+   d x   chunks, such as sd2:a, with commas. CRYPTO: bioctl asks for the  x
+   e x   passphrase when Apply runs.                                      x
+   f x                                                                    x
+   h x         level: < raid1 >                                           x
+   frx  other chunks: e_                                                  x
+   c x                                                                    x
+     x softraid.img:e is named twice                                      x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+
+ queue (1): attach a with=h                                             preview
+ e: no softraid metadata
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

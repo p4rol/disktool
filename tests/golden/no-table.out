@@ -1,0 +1,10 @@
+no-table.img: 1048576 sectors of 512 bytes (512.0M), no table
+  duid 1313131313131313
+  label type "SCSI disk", pack "test image"
+
+  disklabel in sector 1: OpenBSD area 0 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD             0        65536    32.0M  ffs2     324.0K    31.6M
+  b    swap           65536        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               131072       917504   448.0M

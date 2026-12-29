@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFISYxa   x                                                                  x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 GPT
+ GPT 0   EFI System    fat32              40.0M  301.0K   39.1M letter i
+ GPT lq relabel qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+   i x                                                                    x
+   a x A new label for the fat32 filesystem, with no format: 11           x
+   frx   characters at most; empty: no label.                             x
+   c x                                                                    x
+     x         label: EFISYS_                                             x
+     x                                                                    x
+     x type: text                                                         x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+
+
+
+ queue: empty                                                           preview
+ GPT 0: name "EFI"; letter i in the disklabel; label "EFISYS"
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

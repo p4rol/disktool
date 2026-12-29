@@ -1,0 +1,39 @@
+mbr-logical.img: 4 operations from mbr-entries.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-logical.img in /var/backups/disktool/.
+
+1. check mbr0 repair=yes
+   disklabel: add i for MBR entry 0 (newfs and fsck need a device)
+   read the ext2 superblock (fsck_ext2fs -n does not report a bad one)
+   fsck_ext2fs -f -y mbr-logical.img:i
+
+2. flags mbr0 active=yes
+   MBR: entry 0: active (no other entry is)
+
+3. type mbr0 type=linux
+   MBR: entry 0: type to 83 Linux
+
+4. format mbr0 fs=ext2 label=data
+   this erases the ext2 filesystem on MBR 0
+   clear the first 512K, so that no old superblock is found
+   newfs_ext2fs -v data mbr-logical.img:i
+   fsck_ext2fs -p mbr-logical.img:i
+
+The disk after the queue:
+
+mbr-logical.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 9999999999999999
+
+  MBR  type                       start         size           fs     notes
+  0*   83 Linux                      64        65536    32.0M  ext2   queued: new ext2 filesystem; queued: check and repair; queued: changed; letter i in the disklabel; label "data"
+  1    0F Extended LBA            65600       262144   128.0M
+  3    A6 OpenBSD                327744       720832   352.0M         holds the disklabel
+  4    07 NTFS/exFAT              65664        65536    32.0M  ntfs   logical
+  5    82 Linux swap             131264        65536    32.0M         logical
+
+  disklabel in sector 327745: OpenBSD area 327744 to 1048576 (352.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        327744        65536    32.0M
+  c    unused             0      1048576   512.0M
+  i    ext2fs            64        65536    32.0M                                         queued: new; from MBR 0
+  free               393280       655296   320.0M
+exit 0

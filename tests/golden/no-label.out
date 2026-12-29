@@ -1,0 +1,7 @@
+no-label.img: 1048576 sectors of 512 bytes (512.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        65536    32.0M
+  3*   A6 OpenBSD                 65600       982976   480.0M         no disklabel
+
+  no disklabel (looked in sector 65601)

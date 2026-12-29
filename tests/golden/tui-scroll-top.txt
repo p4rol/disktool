@@ -1,0 +1,24 @@
+ disktool  gpt-many.img  512.0M  GPT  duid 1818181818181818
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x xxxxxxa   x                                                                  x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 GPT
+ GPT 0   Microsoft dat                     2.0M
+ GPT 1   Microsoft dat                     2.0M
+ GPT 2   Microsoft dat                     2.0M
+ GPT 3   Microsoft dat                     2.0M
+ GPT 4   Microsoft dat                     2.0M
+ GPT 5   Microsoft dat                     2.0M
+ GPT 6   Microsoft dat                     2.0M
+ GPT 7   Microsoft dat                     2.0M
+ GPT 8   Microsoft dat                     2.0M
+ GPT 9   Microsoft dat                     2.0M
+ GPT 10  Microsoft dat                     2.0M
+ GPT 11  Microsoft dat                     2.0M
+ GPT 12  Microsoft dat                     2.0M
+ GPT 13  Microsoft dat                     2.0M
+ GPT 14  Microsoft dat                     2.0M                                .
+ queue: empty                                                           preview
+ disk: GPT; 1048576 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

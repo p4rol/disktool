@@ -1,0 +1,5 @@
+# image: mbr-basic
+# growfs adds whole cylinder groups only: the FFS2 of the image is one
+# group of 32M, so a must be 64M at least.
+delete b
+resize a size=60%

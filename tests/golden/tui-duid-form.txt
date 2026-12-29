@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFISYxa   x                                                                  x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 GPT
+ GPT lq new DUID qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ GPT x                                                                    x
+   i x The DUID now: 5555555555555555. A new one, made at random; you     x
+   a x   can type another (16 hexadecimal digits).                        x
+   frx                                                                    x
+   c x      new DUID: 0123456789abcdef_                                   x
+     x  change fstab: < yes >                                             x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+
+
+
+ queue: empty                                                           preview
+ disk: GPT; 1048576 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

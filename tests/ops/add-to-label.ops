@@ -1,0 +1,5 @@
+# image: gpt-efi
+# Partitions in the free space of a label, and a mount point.
+create b size=100M fs=swap
+create d size=rest mount=/srv
+mount a path=/

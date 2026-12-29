@@ -1,0 +1,14 @@
+stale-letter.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2323232323232323
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                 65600       982976   480.0M         holds the disklabel
+  free                                1        65599    32.0M
+
+  disklabel in sector 65601: OpenBSD area 65600 to 1048576 (480.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         65600        65536    32.0M
+  c    unused             0      1048576   512.0M
+  i    MSDOS             64        65536    32.0M  fat16    300.5K    31.4M               stale: no entry of the table; label "TESTFAT16"
+  free               131136       917440   448.0M

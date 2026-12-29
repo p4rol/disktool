@@ -1,0 +1,20 @@
+label-grown.img: 1 operation from grown-label-write.ops; nothing is written
+Before it writes, Apply saves the tables of label-grown.img in /var/backups/disktool/.
+
+1. create d size=1M fs=none
+   disklabel: add d: offset 131072, size 2048 (1.0M), fstype 4.2BSD
+   disklabel: c covers the whole disk again: 2097152 sectors (it had 1048576)
+
+The disk after the queue:
+
+label-grown.img: 2097152 sectors of 512 bytes (1.0G), no table
+  duid 8888888888888888
+
+  disklabel in sector 1: OpenBSD area 0 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD             0        65536    32.0M  ffs2     324.0K    31.6M
+  b    swap           65536        65536    32.0M
+  c    unused             0      2097152     1.0G
+  d    4.2BSD        131072         2048     1.0M                                         queued: new
+  free               133120       915456   447.0M
+exit 0

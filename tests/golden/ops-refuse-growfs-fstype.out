@@ -1,0 +1,2 @@
+disktool: refuse-growfs-fstype.ops:5: resize a size=rest: a has fstype ext2fs in the disklabel, and growfs grows 4.2BSD partitions only: queue "type a fstype=4.2BSD" first
+exit 1

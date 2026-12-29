@@ -1,0 +1,24 @@
+ disktool  mbr-basic.img  1.0G  MBR  duid 1111111111111111          disk 1 of 2
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x axb swxd x      xe x                                                         x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                      1.0G                 MBR
+ MBR 3*  A6 OpenBSD                     1024.0M                 disklabel
+   a     4.2BSD        ffs2               32.0M  324.0K   31.6M
+   b     swap                             64.0M
+   d     4.2BSD        ffs1               32.0M  324.0K   31.6M
+   free                                  100.0M
+   e     ext2fs        ext2               32.0M    1.0M   31.0M move
+   free                                  764.0M
+   c     unused                            1.0G
+
+
+
+
+
+
+
+ queue (1): move e at=467008                                            preview
+ queued: move e at=467008
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

@@ -1,0 +1,51 @@
+mbr-basic.img: 4 operations from move.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-basic.img in /var/backups/disktool/.
+
+1. move d at=400000
+   fsck_ffs -f -n mbr-basic.img:d (before the move)
+   move the data of d (32.0M): sectors 196672 to 262207 to sectors 400000 to 465535, in pieces of 1.0M from its end
+   journal: mbr-basic.img.disktool/move.journal, after each piece
+   disklabel: d: offset 196672 to 400000 (after the last piece)
+   journal: removed
+   fsck_ffs -f -n mbr-basic.img:d (after the move)
+
+2. move e at=262100
+   fsck_ext2fs -f -n mbr-basic.img:e (before the move)
+   move the data of e (32.0M): sectors 262208 to 327743 to sectors 262100 to 327635, in pieces of 1.0M from its start
+   journal: mbr-basic.img.disktool/move.journal, after each piece; each piece goes in it first, as the move is shorter than a piece
+   disklabel: e: offset 262208 to 262100 (after the last piece)
+   journal: removed
+   fsck_ext2fs -f -n mbr-basic.img:e (after the move)
+
+3. move b at=600000
+   disklabel: b: offset 65600 to 600000 (swap: there is no data to move)
+
+4. move a at=65600
+   fsck_ffs -f -n mbr-basic.img:a (before the move)
+   move the data of a (32.0M): sectors 64 to 65599 to sectors 65600 to 131135, in pieces of 1.0M from its end
+   journal: mbr-basic.img.disktool/move.journal, after each piece
+   disklabel: a: offset 64 to 65600 (after the last piece)
+   journal: removed
+   fsck_ffs -f -n mbr-basic.img:a (after the move)
+
+The disk after the queue:
+
+mbr-basic.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 1111111111111111
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         65600        65536    32.0M  ffs2     324.0K    31.6M               queued: new start
+  b    swap          600000       131072    64.0M                                         queued: new start
+  c    unused             0      2097152     1.0G
+  d    4.2BSD        400000        65536    32.0M  ffs1     324.0K    31.6M               queued: new start
+  e    ext2fs        262100        65536    32.0M  ext2       1.0M    31.0M               queued: new start; label "testext"
+  free                   64        65536    32.0M
+  free               131136       130964    63.9M
+  free               327636        72364    35.3M
+  free               465536       134464    65.7M
+  free               731072      1366080   667.0M
+exit 0

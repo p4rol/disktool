@@ -1,0 +1,5 @@
+# image: gpt-efi
+# A line that is not an operation stops the queue, with its number.
+create b size=1M fs=swap
+
+grow a size=rest

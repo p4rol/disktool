@@ -1,0 +1,4 @@
+# image: stale-letter
+# A stale letter (its MBR entry is gone) can be deleted.
+delete i
+create i size=4M fs=fat16

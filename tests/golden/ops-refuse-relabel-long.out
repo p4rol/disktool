@@ -1,0 +1,2 @@
+disktool: refuse-relabel-long.ops:3: relabel i label=TWELVECHARSX: a FAT label has 11 characters at most
+exit 1

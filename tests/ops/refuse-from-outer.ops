@@ -1,0 +1,3 @@
+# image: gpt-efi
+# i comes from GPT 0: format the entry, not the letter.
+format i fs=fat32

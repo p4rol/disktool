@@ -1,0 +1,13 @@
+fat-too-small.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 1515151515151515
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  0    0C FAT32 LBA                  64        81920    40.0M  fat32  label "EFISYS"; the FAT has room for 80510 clusters, the filesystem has 80630
+  3*   A6 OpenBSD                 81984       966592   472.0M         holds the disklabel
+
+  disklabel in sector 81985: OpenBSD area 81984 to 1048576 (472.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         81984        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               147520       901056   440.0M

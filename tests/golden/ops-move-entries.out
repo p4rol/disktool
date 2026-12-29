@@ -1,0 +1,45 @@
+mbr-efi.img: 3 operations from move-entries.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-efi.img in /var/backups/disktool/.
+
+1. resize mbr3 size=400000
+   MBR: entry 3: sectors 65600 to 465599 (195.3M; it was 480.0M)
+   disklabel: OpenBSD area 65600 to 465600 (it was 65600 to 1048576)
+
+2. move mbr0 at=600000
+   fsck_msdos -n mbr-efi.img:i (before the move)
+   move the data of MBR entry 0 (32.0M): sectors 64 to 65599 to sectors 600000 to 665535, in pieces of 1.0M from its end
+   journal: mbr-efi.img.disktool/move.journal, after each piece
+   MBR: entry 0: sectors 600000 to 665535 (they were 64 to 65599) (after the last piece)
+   disklabel: i: offset 600000, as its entry
+   journal: removed
+   fsck_msdos -n mbr-efi.img:i (after the move)
+
+3. copy mbr0 to=mbr1 at=700000
+   fsck_msdos -n mbr-efi.img:i (the source)
+   copy the data of mbr0 (32.0M): sectors 600000 to 665535 to sectors 700000 to 765535, in pieces of 1.0M
+   MBR: add entry 1: sectors 700000 to 765535 (32.0M), type EF EFI System (after the data)
+   disklabel: add j for MBR entry 1 (newfs and fsck need a device)
+   fsck_msdos -n mbr-efi.img:j (the copy)
+
+The disk after the queue:
+
+mbr-efi.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2222222222222222
+
+  MBR  type                       start         size           fs     notes
+  0    EF EFI System             600000        65536    32.0M  fat16  queued: new start; letter i in the disklabel; label "TESTFAT16"
+  1    EF EFI System             700000        65536    32.0M  fat16  queued: new, a copy with the data; letter j in the disklabel; label "TESTFAT16"
+  3*   A6 OpenBSD                 65600       400000   195.3M         queued: new size; holds the disklabel
+  free                                1        65599    32.0M
+  free                           465600       134400    65.6M
+  free                           665536        34464    16.8M
+  free                           765536       283040   138.2M
+
+  disklabel in sector 65601: OpenBSD area 65600 to 465600 (195.3M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         65600        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      1048576   512.0M
+  i    MSDOS         600000        65536    32.0M  fat16    300.5K    31.4M               from MBR 0; label "TESTFAT16"
+  j    MSDOS         700000        65536    32.0M                                         queued: new; from MBR 1
+  free               131136       334464   163.3M
+exit 0

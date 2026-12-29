@@ -1,0 +1,8 @@
+# image: whole-disk-c
+# The case of plan section 2: delete the stale letters on top of the
+# filesystem on c, then give c a mount point.
+delete a
+delete b
+delete d
+delete e
+mount c path=/data

@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555          disk 2 of 2
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFISYxa   xb   x                                                             x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Plq apply: the steps qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ dx                                                                          x
+ Gx Apply runs these steps when you press y and type the name of the disk.   x
+ Gx                                                                          x
+  x Before it writes, Apply saves the tables of gpt-efi.img in a folder      x
+  x   next to the image.                                                     x
+  x                                                                          x
+  x 1. copy mbr-basic.img:e to=b                                             x
+  x    fsck_ext2fs -f -n mbr-basic.img:e (the source)                        x
+  x    copy the data of e of mbr-basic.img (32.0M): sectors 262208 to        x
+  x      327743 to sectors 149504 to 215039, in pieces of 1.0M               x
+  x    disklabel: add b: offset 149504, size 65536 (32.0M), fstype ext2fs    x
+  x      (after the data)                                                    x
+  x    fsck_ext2fs -f -n gpt-efi.img:b (the copy)                            x
+  x                                                                          x
+  mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: apply   q: close qj
+
+ queue (1): copy mbr-basic.img:e to=b                                   preview
+ b: queued: new, a copy with the data; label "testext"
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

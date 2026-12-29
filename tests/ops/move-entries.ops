@@ -1,0 +1,7 @@
+# image: mbr-efi
+# The OpenBSD partition gets smaller; the EFI partition (FAT16) moves to
+# the end, and its letter i follows; then a copy of it, as MBR entry 1,
+# which gets a letter for its check.
+resize mbr3 size=400000
+move mbr0 at=600000
+copy mbr0 to=mbr1 at=700000

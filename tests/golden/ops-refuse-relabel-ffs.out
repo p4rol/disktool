@@ -1,0 +1,2 @@
+disktool: refuse-relabel-ffs.ops:3: relabel a label=root: only FAT and ext2 take a label
+exit 1

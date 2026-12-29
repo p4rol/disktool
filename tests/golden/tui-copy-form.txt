@@ -1,0 +1,24 @@
+ disktool  mbr-basic.img  1.0G  MBR  duid 1111111111111111          disk 1 of 2
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x axb swxd xex                                                                 x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disklq copy qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ MBR x                                                                    x
+   a x A new partition of 32.0M, with the data of e, in free space of     x
+   b x   the disk you choose. Start: empty for the first free space       x
+   d x   where it fits.                                                   x
+   e x                                                                    x
+   frx          disk: < mbr-basic.img >                                   x
+   c x new partition: f                                                   x
+     x  start sector:                                                     x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+
+
+ queue: empty                                                           preview
+ e: label "testext"
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

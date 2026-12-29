@@ -1,0 +1,9 @@
+hybrid.img: 1048576 sectors of 512 bytes (512.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  0    EE EFI GPT                     1      1048575   512.0M
+  1    0C FAT32 LBA                  64        81920    40.0M
+
+  no disklabel (looked in sector 1)
+
+  warning: the MBR has other entries beside the 0xEE entry (a hybrid MBR); OpenBSD reads the MBR and ignores any GPT

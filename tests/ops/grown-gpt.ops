@@ -1,0 +1,6 @@
+# image: gpt-grown
+# A disk that has grown, with a GPT: the backup GPT to the end, then the
+# OpenBSD partition (its area follows), then the last partition.
+gpt-fix-end
+resize gpt0 size=rest
+resize a size=rest

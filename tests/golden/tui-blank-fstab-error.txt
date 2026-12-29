@@ -1,0 +1,24 @@
+ disktool  blank.img  32.0M  no table
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x    lq new boot disk qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk    x
+mqqqqx                                                                    xqqqqj
+ Partx EFI partition: a size, or none. Layout: auto is the installer's    x
+ diskx   (disklabel -A), one is one FFS partition a, none is the table    x
+     x   only. RAM and fstab file are for auto (no RAM: this machine's).  x
+     x                                                                    x
+     x         table: < gpt >                                             x
+     x EFI partition: 260M                                                x
+     x        layout: < auto >                                            x
+     x           RAM:                                                     x
+     x    fstab file: /root/f_                                            x
+     x   mount point:                                                     x
+     x   installboot: < yes >                                             x
+     x                                                                    x
+     x fstab file: the screen writes it in /tmp only, as /tmp/fstab.new   x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+ queue: empty                                                           preview
+ disk: no table; 65536 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

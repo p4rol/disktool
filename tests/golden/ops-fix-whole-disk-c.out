@@ -1,0 +1,30 @@
+whole-disk-c.img: 5 operations from fix-whole-disk-c.ops; nothing is written
+Before it writes, Apply saves the tables of whole-disk-c.img in /var/backups/disktool/.
+
+1. delete a
+   disklabel: delete a (offset 64, size 65536)
+
+2. delete b
+   disklabel: delete b (offset 65600, size 65536)
+
+3. delete d
+   disklabel: delete d (offset 131136, size 262144)
+
+4. delete e
+   disklabel: delete e (offset 393280, size 655296)
+
+5. mount c path=/data
+   fstab: add 3333333333333333.c /data ffs rw 1 2 (with a backup of /etc/fstab)
+
+The disk after the queue:
+
+whole-disk-c.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 3333333333333333
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      1048512   512.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  c    4.2BSD             0      1048576   512.0M  ffs2     324.0K    31.6M  /data        queued: changed
+exit 0

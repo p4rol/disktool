@@ -1,0 +1,8 @@
+# image: blank
+# A new GPT on a blank disk: EFI, the OpenBSD partition, a layout.
+init gpt
+create gpt0 size=8M type=efi fs=fat16 name="EFI system" label=EFISYS
+create gpt1 size=rest type=openbsd name=OpenBSD
+create a size=8M mount=/
+create b size=4M fs=swap
+create d size=rest mount=/home

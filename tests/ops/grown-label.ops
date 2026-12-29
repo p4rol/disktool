@@ -1,0 +1,5 @@
+# image: label-grown
+# A disk that has grown, with no MBR: the area to the end (c follows), then
+# the swap partition to the end.
+area end=max
+resize b size=rest

@@ -1,0 +1,52 @@
+gpt-many.img: 3 operations from move-blocks.ops; nothing is written
+Before it writes, Apply saves the tables of gpt-many.img in /var/backups/disktool/.
+
+1. delete gpt1
+   GPT: delete entry 1 (sectors 6144 to 10239)
+
+2. move gpt0 at=4096
+   move the data of GPT entry 0 (2.0M): sectors 2048 to 6143 to sectors 4096 to 8191, in pieces of 1.0M from its end
+   journal: gpt-many.img.disktool/move.journal, after each piece
+   GPT: entry 0: sectors 4096 to 8191 (they were 2048 to 6143) (after the last piece)
+   journal: removed
+
+3. move gpt2 at=10000
+   move the data of GPT entry 2 (2.0M): sectors 10240 to 14335 to sectors 10000 to 14095, in pieces of 1.0M from its start
+   journal: gpt-many.img.disktool/move.journal, after each piece; each piece goes in it first, as the move is shorter than a piece
+   GPT: entry 2: sectors 10000 to 14095 (they were 10240 to 14335) (after the last piece)
+   journal: removed
+
+The disk after the queue:
+
+gpt-many.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 1818181818181818
+
+  GPT  type                       start         size           fs     notes
+  0    Microsoft data              4096         4096     2.0M         queued: new start; name "data0"
+  2    Microsoft data             10000         4096     2.0M         queued: new start; name "data2"
+  3    Microsoft data             14336         4096     2.0M         name "data3"
+  4    Microsoft data             18432         4096     2.0M         name "data4"
+  5    Microsoft data             22528         4096     2.0M         name "data5"
+  6    Microsoft data             26624         4096     2.0M         name "data6"
+  7    Microsoft data             30720         4096     2.0M         name "data7"
+  8    Microsoft data             34816         4096     2.0M         name "data8"
+  9    Microsoft data             38912         4096     2.0M         name "data9"
+  10   Microsoft data             43008         4096     2.0M         name "data10"
+  11   Microsoft data             47104         4096     2.0M         name "data11"
+  12   Microsoft data             51200         4096     2.0M         name "data12"
+  13   Microsoft data             55296         4096     2.0M         name "data13"
+  14   Microsoft data             59392         4096     2.0M         name "data14"
+  15   Microsoft data             63488         4096     2.0M         name "data15"
+  16   Microsoft data             67584         4096     2.0M         name "data16"
+  17   Microsoft data             71680         4096     2.0M         name "data17"
+  18   Microsoft data             75776         4096     2.0M         name "data18"
+  19   Microsoft data             79872         4096     2.0M         name "data19"
+  20   OpenBSD                    83968       964575   471.0M         name "OpenBSD"; holds the disklabel
+  free                               34         4062     2.0M
+
+  disklabel in sector 83969: OpenBSD area 83968 to 1048543 (471.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         83968        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               149504       899039   439.0M
+exit 0

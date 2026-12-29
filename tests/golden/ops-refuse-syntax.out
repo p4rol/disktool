@@ -1,0 +1,2 @@
+disktool: refuse-syntax.ops:5: grow a size=rest: unknown operation "grow"
+exit 1

@@ -1,0 +1,4 @@
+# image: mbr-basic
+# format then relabel in one queue: relabel sees the new FAT16.
+format d fs=fat16
+relabel d label=NEWFAT

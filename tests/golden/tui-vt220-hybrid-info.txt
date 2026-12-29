@@ -1,0 +1,24 @@
+ disktool  hybrid.img  512.0M  MBR                                  disk 3 of 3
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x FAT32                                                                        x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 MBR; 1 warning
+ MBR 0   EE EFI GPT                      512.0M
+ Mlq disk hybrid.img qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+  x                                                                          x
+  x size: 1048576 sectors of 512 bytes (512.0M)                              x
+  x table: MBR                                                               x
+  x disklabel: none (looked in sector 1)                                     x
+  x                                                                          x
+  x warning: the MBR has other entries beside the 0xEE entry (a hybrid       x
+  x   MBR); OpenBSD reads the MBR and ignores any GPT                        x
+  x                                                                          x
+  mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq q: close qj
+
+
+
+
+ queue: empty                                                           preview
+ disk: MBR; 1048576 sectors of 512 bytes; 1 warning: press i to read it
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

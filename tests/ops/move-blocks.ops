@@ -1,0 +1,6 @@
+# image: gpt-many
+# Entries with no filesystem that disktool knows: the data moves as
+# blocks, with no check; by whole chunks, and by less than a chunk.
+delete gpt1
+move gpt0 at=4096
+move gpt2 at=10000

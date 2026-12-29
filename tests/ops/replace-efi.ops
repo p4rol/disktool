@@ -1,0 +1,6 @@
+# image: gpt-efi
+# A new EFI partition: the letter i that the label keeps for it goes.
+delete gpt0
+create gpt0 size=rest type=efi fs=fat32 name="EFI system" label=EFI
+check a repair=yes
+type a fstype=swap

@@ -1,0 +1,4 @@
+# image: label-grown
+# A label written on a disk that has grown: c covers the whole disk
+# again (the kernel gives it that size).
+create d size=1M fs=none

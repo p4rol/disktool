@@ -1,0 +1,25 @@
+gpt-efi.img: 1 operation from relabel-fat32.ops; nothing is written
+Before it writes, Apply saves the tables of gpt-efi.img in /var/backups/disktool/.
+
+1. relabel i label=EFI
+   save the sectors that hold the label in the backup
+   fatlabel gpt-efi.img:i "EFI"
+   read the label back: "EFI"
+   fsck_msdos -n gpt-efi.img:i
+
+The disk after the queue:
+
+gpt-efi.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 5555555555555555
+
+  GPT  type                       start         size           fs     notes
+  0    EFI System                    64        81920    40.0M  fat32  name "EFI"; letter i in the disklabel; label "EFI"
+  1    OpenBSD                    81984       966559   472.0M         name "OpenBSD"; holds the disklabel
+
+  disklabel in sector 81985: OpenBSD area 81984 to 1048543 (472.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         81984        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      1048576   512.0M
+  i    MSDOS             64        81920    40.0M  fat32    301.0K    39.1M               queued: new label; from GPT 0; label "EFI"
+  free               147520       901023   440.0M
+exit 0

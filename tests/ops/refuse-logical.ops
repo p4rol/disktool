@@ -1,0 +1,4 @@
+# image: mbr-logical
+# Logical partitions are not in this release.
+check mbr0
+delete mbr4

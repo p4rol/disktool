@@ -1,0 +1,3 @@
+# image: gpt-efi
+# A typed DUID, in capitals, with fstab=no.
+duid 0A1B2C3D4E5F6071 fstab=no

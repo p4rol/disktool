@@ -1,0 +1,29 @@
+stale-letter.img: 2 operations from stale-letter.ops; nothing is written
+Before it writes, Apply saves the tables of stale-letter.img in /var/backups/disktool/.
+
+1. delete i
+   disklabel: delete i (offset 64, size 65536)
+   the fat16 filesystem on i is lost
+
+2. create i size=4M fs=fat16
+   disklabel: add i: offset 133120, size 8192 (4.0M), fstype MSDOS
+   clear the first 512K, so that no old superblock is found
+   newfs_msdos -F 16 -c 1 -a 32 stale-letter.img:i
+   fsck_msdos -n stale-letter.img:i (newfs_msdos can exit 0 on a bad filesystem)
+
+The disk after the queue:
+
+stale-letter.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2323232323232323
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                 65600       982976   480.0M         holds the disklabel
+  free                                1        65599    32.0M
+
+  disklabel in sector 65601: OpenBSD area 65600 to 1048576 (480.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         65600        65536    32.0M
+  c    unused             0      1048576   512.0M
+  i    MSDOS         133120         8192     4.0M  fat16                                  queued: new, with fat16
+  free               141312       907264   443.0M
+exit 0

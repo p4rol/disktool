@@ -1,0 +1,2 @@
+disktool: refuse-from-outer.ops:3: format i fs=fat32: i comes from GPT 0: format that entry
+exit 1

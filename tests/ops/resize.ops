@@ -1,0 +1,9 @@
+# image: mbr-basic
+# ext2 smaller, then larger; FFS larger (by whole cylinder groups); swap
+# smaller.
+resize e size=16M
+resize e size=rest
+delete b
+resize a size=70%
+create b size=rest fs=swap
+resize b size=8M

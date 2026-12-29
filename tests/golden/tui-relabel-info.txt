@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x DATA xa   x                                                                  x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Typlq GPT entry 0 qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkes
+ disk       x                                                     x
+ GPT 0   EFIx type: EFI System                                    xabel
+ GPT 1   Opex type guid: C12A7328-F81F-11D2-BA4B-00A0C93EC93B     xklabel
+   i     MSDx unique guid: 5E1F0000-0000-4000-8000-000000000001   xm GPT 0
+   a     4.2x name: "EFI"                                         x
+   free     x attributes: 0x0                                     x
+   c     unux place: sectors 64 to 81983 (81920 sectors, 40.0M)   x
+            x filesystem: fat32 of 39.4M, 301.0K used, 39.1M free x
+            x label: "DATA"                                       x
+            x                                                     x
+            x - queued: new label                                 x
+            x - letter i in the disklabel                         x
+            x                                                     x
+            mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq q: close qj
+
+
+ queue (1): relabel gpt0 label=DATA                                     preview
+ GPT 0: queued: new label; name "EFI"; letter i in the disklabel; label "DATA"
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

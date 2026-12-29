@@ -1,0 +1,27 @@
+softraid.img: 2 operations from softraid-attach.ops; nothing is written
+Before it writes, Apply saves the tables of softraid.img in /var/backups/disktool/.
+
+1. attach d passfile=/etc/softraid.pass
+   bioctl -c C -p /etc/softraid.pass -l softraid.img:d softraid0: attaches the CRYPTO volume of the metadata again, as a new disk
+
+2. attach a with=h
+   bioctl -c 1 -l softraid.img:a,softraid.img:h softraid0: attaches the RAID 1 volume of the metadata again, as a new disk
+
+The disk after the queue:
+
+softraid.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 2222222222222222
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      1048512   512.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    RAID              64       131072    64.0M                                         queued: attach its softraid volume; softraid RAID 1, chunk 2 of 2
+  c    unused             0      1048576   512.0M
+  d    RAID          131136        65536    32.0M                                         queued: attach its softraid volume; softraid CRYPTO, chunk 1 of 1
+  e    RAID          196672        65536    32.0M                                         no softraid metadata
+  f    RAID          262208        65536    32.0M                                         softraid RAID 1, chunk 1 of 2; softraid metadata version 5, not 6
+  h    RAID          327744       131072    64.0M                                         queued: attach its softraid volume; softraid RAID 1, chunk 1 of 2
+  free               458816       589760   288.0M
+exit 0

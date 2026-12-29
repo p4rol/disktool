@@ -1,0 +1,3 @@
+# image: mbr-basic
+# A new DUID, at random; DISKTOOL_NEWDUID (test_ops.sh) fixes it here.
+duid new

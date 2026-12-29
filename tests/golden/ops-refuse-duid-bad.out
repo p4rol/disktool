@@ -1,0 +1,2 @@
+disktool: refuse-duid-bad.ops:3: duid 0a1b2c: "0a1b2c" is not a DUID: give new, or 16 hexadecimal digits
+exit 1

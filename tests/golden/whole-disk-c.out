@@ -1,0 +1,14 @@
+whole-disk-c.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 3333333333333333
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      1048512   512.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M                                         lies on the filesystem on c
+  b    swap           65600        65536    32.0M                                         lies on the filesystem on c
+  c    4.2BSD             0      1048576   512.0M  ffs2     324.0K    31.6M
+  d    4.2BSD        131136       262144   128.0M                                         lies on the filesystem on c
+  e    4.2BSD        393280       655296   320.0M                                         lies on the filesystem on c

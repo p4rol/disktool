@@ -1,0 +1,2 @@
+disktool: refuse-on-c.ops:3: format a fs=ffs2: a lies on the filesystem on c
+exit 1

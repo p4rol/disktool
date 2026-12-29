@@ -1,0 +1,32 @@
+gpt-efi.img: 3 operations from add-to-label.ops; nothing is written
+Before it writes, Apply saves the tables of gpt-efi.img in /var/backups/disktool/.
+
+1. create b size=100M fs=swap
+   disklabel: add b: offset 149504, size 204800 (100.0M), fstype swap
+
+2. create d size=rest mount=/srv
+   disklabel: add d: offset 354304, size 694239 (339.0M), fstype 4.2BSD
+   clear the first 512K, so that no old superblock is found (not the disklabel sector, if it is there)
+   newfs -O 2 gpt-efi.img:d
+   fstab: add 5555555555555555.d /srv ffs rw 1 2 (with a backup of /etc/fstab)
+
+3. mount a path=/
+   fstab: add 5555555555555555.a / ffs rw 1 2 (with a backup of /etc/fstab)
+
+The disk after the queue:
+
+gpt-efi.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 5555555555555555
+
+  GPT  type                       start         size           fs     notes
+  0    EFI System                    64        81920    40.0M  fat32  name "EFI"; letter i in the disklabel; label "EFISYS"
+  1    OpenBSD                    81984       966559   472.0M         name "OpenBSD"; holds the disklabel
+
+  disklabel in sector 81985: OpenBSD area 81984 to 1048543 (472.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         81984        65536    32.0M  ffs2     324.0K    31.6M  /            queued: changed
+  b    swap          149504       204800   100.0M                                         queued: new
+  c    unused             0      1048576   512.0M
+  d    4.2BSD        354304       694239   339.0M  ffs2                      /srv         queued: new, with ffs2
+  i    MSDOS             64        81920    40.0M  fat32    301.0K    39.1M               from GPT 0; label "EFISYS"
+exit 0

@@ -1,0 +1,16 @@
+mbr-logical.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 9999999999999999
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        65536    32.0M  ext2   label "testext"
+  1    0F Extended LBA            65600       262144   128.0M
+  3*   A6 OpenBSD                327744       720832   352.0M         holds the disklabel
+  4    07 NTFS/exFAT              65664        65536    32.0M  ntfs   logical
+  5    82 Linux swap             131264        65536    32.0M         logical
+
+  disklabel in sector 327745: OpenBSD area 327744 to 1048576 (352.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        327744        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               393280       655296   320.0M

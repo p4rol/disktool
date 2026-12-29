@@ -1,0 +1,23 @@
+mbr-basic.img: 1 operation from duid-new.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-basic.img in /var/backups/disktool/.
+
+1. duid 0123456789abcdef
+   disklabel: duid 1111111111111111 to 0123456789abcdef
+
+The disk after the queue:
+
+mbr-basic.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 0123456789abcdef
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M  ffs2     324.0K    31.6M
+  b    swap           65600       131072    64.0M
+  c    unused             0      2097152     1.0G
+  d    4.2BSD        196672        65536    32.0M  ffs1     324.0K    31.6M
+  e    ext2fs        262208        65536    32.0M  ext2       1.0M    31.0M               label "testext"
+  free               327744      1769408   864.0M
+exit 0

@@ -1,0 +1,2 @@
+disktool: refuse-relabel-swap.ops:3: relabel b label=swap: swap takes no label
+exit 1

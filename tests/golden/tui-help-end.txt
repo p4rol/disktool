@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqlq help qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkqk
+x x                                                                         -x x
+mqx   operation that no longer fits goes, with the ones after it, when you   xqj
+ Px   say yes                                                                x
+ dx ctrl-l: draw the screen again                                            x
+ Gx ?: this help                                                             x
+ Gx q: quit                                                                  x
+  x                                                                          x
+  x The bar shows the whole disk from start to end. Free space is blank.     x
+  x   The selected row is marked in the bar too.                             x
+  x The table shows the MBR or GPT entries in disk order, with the           x
+  x   disklabel partitions under the OpenBSD partition. The Notes column     x
+  x   shows the most important note; the line under the table shows all of   x
+  x   them.                                                                  x
+  x Changes go in the queue of each disk, and the screen shows the disk as   x
+  x   it will be after the queue. Nothing in use (mounted, swap, softraid)   x
+  x   and nothing on top of data in use can be deleted, formatted, given a   x
+  x   new type, resized or checked.                                          x
+  x In a form: up and down choose the field, left and right change a         x
+  x   choice, enter puts the change in the queue, escape cancels.            x
+ qx                                                                          xw
+ imqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq up/down: scroll   q: close qj
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

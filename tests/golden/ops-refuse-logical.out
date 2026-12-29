@@ -1,0 +1,2 @@
+disktool: refuse-logical.ops:4: delete mbr4: logical partitions are not in this release
+exit 1

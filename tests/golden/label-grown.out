@@ -1,0 +1,12 @@
+label-grown.img: 2097152 sectors of 512 bytes (1.0G), no table
+  duid 8888888888888888
+  label type "SCSI disk", pack "test image"
+
+  disklabel in sector 1: OpenBSD area 0 to 1048576 (512.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD             0        65536    32.0M  ffs2     324.0K    31.6M
+  b    swap           65536        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               131072       917504   448.0M
+
+  warning: c ends at sector 1048575, before the end of the disk (2097151): the disk may have grown

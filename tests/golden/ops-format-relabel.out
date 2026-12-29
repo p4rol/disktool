@@ -1,0 +1,33 @@
+mbr-basic.img: 2 operations from format-relabel.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-basic.img in /var/backups/disktool/.
+
+1. format d fs=fat16
+   this erases the ffs1 filesystem on d
+   disklabel: d: fstype 4.2BSD to MSDOS
+   clear the first 512K, so that no old superblock is found
+   newfs_msdos -F 16 -c 1 -a 254 mbr-basic.img:d
+   fsck_msdos -n mbr-basic.img:d (newfs_msdos can exit 0 on a bad filesystem)
+
+2. relabel d label=NEWFAT
+   save the sectors that hold the label in the backup
+   fatlabel mbr-basic.img:d "NEWFAT"
+   read the label back: "NEWFAT"
+   fsck_msdos -n mbr-basic.img:d
+
+The disk after the queue:
+
+mbr-basic.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 1111111111111111
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M  ffs2     324.0K    31.6M
+  b    swap           65600       131072    64.0M
+  c    unused             0      2097152     1.0G
+  d    MSDOS         196672        65536    32.0M  fat16                                  queued: new fat16 filesystem; queued: new label; label "NEWFAT"
+  e    ext2fs        262208        65536    32.0M  ext2       1.0M    31.0M               label "testext"
+  free               327744      1769408   864.0M
+exit 0

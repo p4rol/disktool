@@ -1,0 +1,24 @@
+ disktool  softraid.img  512.0M  MBR  duid 2222222222222222
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x a        xd   xe   xf  xh        x                                           x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 MBR
+ MBR 3*  A6 OpenBSD                      512.0M                 disklabel
+   a lq attach qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+   d x                                                                    x
+   e x Attach the RAID 1 volume of a again (chunk 2 of 2). Other chunks:  x
+   f x   such as sd2:a, with commas.                                      x
+   h x                                                                    x
+   frx  other chunks: h_                                                  x
+   c x                                                                    x
+     x type: text                                                         x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+
+
+
+ queue: empty                                                           preview
+ a: softraid RAID 1, chunk 2 of 2
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

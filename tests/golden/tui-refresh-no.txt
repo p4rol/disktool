@@ -1,0 +1,24 @@
+ disktool  refresh.img  512.0M  GPT  duid 5555555555555555          disk 1 of 2
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFISYx    xd      xa                                                         x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 GPT
+ GPT 0   EFI System    fat32              40.0M  301.0K   39.1M letter i
+ GPT 1   OpenBSD                         472.0M                 disklabel
+   i     MSDOS         fat32              40.0M  301.0K   39.1M from GPT 0
+   free                                   33.0M
+   d     4.2BSD                           50.0M
+   a     4.2BSD        ffs2              389.0M                 new ffs2
+   c     unused                          512.0M
+
+
+
+
+
+
+
+
+ queue (2): delete a; create a size=rest at=251904 fs=ffs2              preview
+ the disks were not read again
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

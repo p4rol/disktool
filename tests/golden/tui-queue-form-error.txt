@@ -1,0 +1,24 @@
+ disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFISYxa   x                                                                  x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Partlq new disklabel partition qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ diskx                                                                    x
+ GPT x free space: sectors 147520 to 1048542 (440.0M)                     x
+ GPT x                                                                    x
+   i x        letter: < b >                                               x
+   a x          size: 100M                                                x
+   frx  start sector: 149504                                              x
+   c x    filesystem: < swap >                                            x
+     x   mount point: /srv_                                               x
+     x         label:                                                     x
+     x                                                                    x
+     x swap has no mount point                                            x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+ queue: empty                                                           preview
+
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

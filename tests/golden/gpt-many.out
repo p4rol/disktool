@@ -1,0 +1,54 @@
+gpt-many.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 1818181818181818
+  label type "SCSI disk", pack "test image"
+  GPT disk guid D15C7001-0000-4000-8000-000000000001, usable 34 to 1048542, backup header 1048575
+
+  GPT  type                       start         size           fs     notes
+  0    Microsoft data              2048         4096     2.0M         name "data0"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000001 attrs 0x0
+  1    Microsoft data              6144         4096     2.0M         name "data1"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000002 attrs 0x0
+  2    Microsoft data             10240         4096     2.0M         name "data2"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000003 attrs 0x0
+  3    Microsoft data             14336         4096     2.0M         name "data3"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000004 attrs 0x0
+  4    Microsoft data             18432         4096     2.0M         name "data4"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000005 attrs 0x0
+  5    Microsoft data             22528         4096     2.0M         name "data5"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000006 attrs 0x0
+  6    Microsoft data             26624         4096     2.0M         name "data6"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000007 attrs 0x0
+  7    Microsoft data             30720         4096     2.0M         name "data7"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000008 attrs 0x0
+  8    Microsoft data             34816         4096     2.0M         name "data8"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000009 attrs 0x0
+  9    Microsoft data             38912         4096     2.0M         name "data9"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-00000000000A attrs 0x0
+  10   Microsoft data             43008         4096     2.0M         name "data10"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-00000000000B attrs 0x0
+  11   Microsoft data             47104         4096     2.0M         name "data11"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-00000000000C attrs 0x0
+  12   Microsoft data             51200         4096     2.0M         name "data12"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-00000000000D attrs 0x0
+  13   Microsoft data             55296         4096     2.0M         name "data13"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-00000000000E attrs 0x0
+  14   Microsoft data             59392         4096     2.0M         name "data14"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-00000000000F attrs 0x0
+  15   Microsoft data             63488         4096     2.0M         name "data15"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000010 attrs 0x0
+  16   Microsoft data             67584         4096     2.0M         name "data16"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000011 attrs 0x0
+  17   Microsoft data             71680         4096     2.0M         name "data17"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000012 attrs 0x0
+  18   Microsoft data             75776         4096     2.0M         name "data18"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000013 attrs 0x0
+  19   Microsoft data             79872         4096     2.0M         name "data19"
+       type EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 guid 5E1F0000-0000-4000-8000-000000000014 attrs 0x0
+  20   OpenBSD                    83968       964575   471.0M         name "OpenBSD"; holds the disklabel
+       type 824CC7A0-36A8-11E3-890A-952519AD3F61 guid 5E1F0000-0000-4000-8000-000000000015 attrs 0x0
+
+  disklabel in sector 83969: OpenBSD area 83968 to 1048543 (471.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         83968        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               149504       899039   439.0M

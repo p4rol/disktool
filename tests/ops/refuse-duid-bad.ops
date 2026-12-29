@@ -1,0 +1,3 @@
+# image: mbr-basic
+# A DUID has 16 hexadecimal digits.
+duid 0a1b2c

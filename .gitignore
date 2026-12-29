@@ -1,0 +1,7 @@
+/disktool
+/disktool-test
+*.o
+*.core
+/tests/img/*.img
+/tests/mkimg
+/tests/test_unit

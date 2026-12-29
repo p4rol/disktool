@@ -1,0 +1,3 @@
+# image: mbr-basic
+# FFS takes no label.
+relabel a label=root

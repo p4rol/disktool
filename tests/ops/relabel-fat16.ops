@@ -1,0 +1,3 @@
+# image: mbr-efi
+# relabel of the FAT16 in MBR 0: its letter i shows the new label too.
+relabel mbr0 label=BOOT

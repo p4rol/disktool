@@ -1,0 +1,24 @@
+ disktool  gpt-grown.img  1.0G  GPT  duid 6666666666666666
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x a   x                                                                        x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                      1.0G                 GPT; 1 warning
+ GPT 0   OpenBSD                         512.0M                 disklabel
+   a     4.2BSD                           64.0M                 resize
+   free                                  448.0M
+   c     unused                            1.0G
+
+
+
+
+
+
+
+
+
+
+
+ queue (1): resize a size=64M                                           preview
+ queued: resize a size=64M
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

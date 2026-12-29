@@ -1,0 +1,5 @@
+# image: mbr-grown
+# A disk that has grown, with an MBR: the OpenBSD partition to the end (its
+# area and c follow), then ext2 to the end with resize2fs.
+resize mbr3 size=rest
+resize d size=rest

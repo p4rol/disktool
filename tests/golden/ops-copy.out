@@ -1,0 +1,49 @@
+mbr-basic.img: 4 operations from copy.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-basic.img in /var/backups/disktool/.
+
+1. copy d to=f
+   fsck_ffs -f -n mbr-basic.img:d (the source)
+   copy the data of d (32.0M): sectors 196672 to 262207 to sectors 329728 to 395263, in pieces of 1.0M
+   disklabel: add f: offset 329728, size 65536 (32.0M), fstype 4.2BSD (after the data)
+   fsck_ffs -f -n mbr-basic.img:f (the copy)
+
+2. copy e to=g at=600000
+   fsck_ext2fs -f -n mbr-basic.img:e (the source)
+   copy the data of e (32.0M): sectors 262208 to 327743 to sectors 600000 to 665535, in pieces of 1.0M
+   disklabel: add g: offset 600000, size 65536 (32.0M), fstype ext2fs (after the data)
+   fsck_ext2fs -f -n mbr-basic.img:g (the copy)
+
+3. copy gpt-efi.img:a to=h
+   fsck_ffs -f -n gpt-efi.img:a (the source)
+   copy the data of a of gpt-efi.img (32.0M): sectors 81984 to 147519 to sectors 395264 to 460799, in pieces of 1.0M
+   disklabel: add h: offset 395264, size 65536 (32.0M), fstype 4.2BSD (after the data)
+   fsck_ffs -f -n mbr-basic.img:h (the copy)
+
+4. copy gpt-efi.img:gpt0 to=i
+   fsck_msdos -n gpt-efi.img:i (the source)
+   copy the data of gpt0 of gpt-efi.img (40.0M): sectors 64 to 81983 to sectors 460800 to 542719, in pieces of 1.0M
+   disklabel: add i: offset 460800, size 81920 (40.0M), fstype MSDOS (after the data)
+   fsck_msdos -n mbr-basic.img:i (the copy)
+
+The disk after the queue:
+
+mbr-basic.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 1111111111111111
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M  ffs2     324.0K    31.6M
+  b    swap           65600       131072    64.0M
+  c    unused             0      2097152     1.0G
+  d    4.2BSD        196672        65536    32.0M  ffs1     324.0K    31.6M
+  e    ext2fs        262208        65536    32.0M  ext2       1.0M    31.0M               label "testext"
+  f    4.2BSD        329728        65536    32.0M  ffs1     324.0K    31.6M               queued: new, a copy with the data
+  g    ext2fs        600000        65536    32.0M  ext2       1.0M    31.0M               queued: new, a copy with the data; label "testext"
+  h    4.2BSD        395264        65536    32.0M  ffs2     324.0K    31.6M               queued: new, a copy with the data
+  i    MSDOS         460800        81920    40.0M  fat32    301.0K    39.1M               queued: new, a copy with the data; label "EFISYS"
+  free               542720        57280    28.0M
+  free               665536      1431616   699.0M
+exit 0

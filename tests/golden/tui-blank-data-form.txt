@@ -1,0 +1,24 @@
+ disktool  blank.img  32.0M  no table
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x                                                                              x
+mqqqqlq new data disk qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkqqqqj
+ Partx                                                                    x
+ diskx EFI partition: a size, or none. Layout: auto is the installer's    x
+     x   (disklabel -A), one is one FFS partition a, none is the table    x
+     x   only. RAM and fstab file are for auto (no RAM: this machine's).  x
+     x                                                                    x
+     x         table: < gpt >                                             x
+     x EFI partition: none                                                x
+     x        layout: < one >                                             x
+     x           RAM:                                                     x
+     x    fstab file:                                                     x
+     x   mount point:                                                     x
+     x   installboot: < no >                                              x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+ queue: empty                                                           preview
+ disk: no table; 65536 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

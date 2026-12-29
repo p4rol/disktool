@@ -1,0 +1,28 @@
+mbr-grown.img: 2 operations from grown-mbr.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-grown.img in /var/backups/disktool/.
+
+1. resize mbr3 size=rest
+   MBR: entry 3: sectors 64 to 2097151 (1024.0M; it was 512.0M)
+   disklabel: OpenBSD area 64 to 2097152 (it was 64 to 1048576)
+   disklabel: c covers the whole disk again: 2097152 sectors (it had 1048576)
+
+2. resize d size=rest
+   e2fsck -f -p mbr-grown.img:d (resize2fs needs a checked filesystem)
+   disklabel: d: size 65536 to 2031552 (32.0M to 992.0M)
+   resize2fs mbr-grown.img:d 1015776K
+   e2fsck -f -n mbr-grown.img:d
+
+The disk after the queue:
+
+mbr-grown.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 7777777777777777
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         queued: new size; holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      2097152     1.0G
+  d    ext2fs         65600      2031552   992.0M  ext2                                   queued: new size; label "testext"
+exit 0

@@ -1,0 +1,24 @@
+ disktool  gpt-grown.img  1.0G  GPT  duid 6666666666666666
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x lq apply: the steps qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk x
+mqx                                                                          xqj
+ Px Apply runs these steps when you press y and type the name of the disk.   x
+ dx                                                                          x
+ Gx Before it writes, Apply saves the tables of gpt-grown.img in a folder    x
+  x   next to the image.                                                     x
+  x                                                                          x
+  x 1. gpt-fix-end                                                           x
+  x    GPT: the backup header from sector 1048575 to the last sector,        x
+  x      2097151; usable sectors 34 to 2097118 (they were 34 to 1048542)     x
+  x    GPT: the protective MBR covers the disk to its end                    x
+  x                                                                          x
+  x 2. resize gpt0 size=rest                                                 x
+  x    GPT: entry 0: sectors 64 to 2097118 (1024.0M; it was 512.0M)          x
+  x    disklabel: OpenBSD area 64 to 2097119 (it was 64 to 1048543)          x
+  x                                                                          x
+  x 3. resize a size=rest                                                    x
+  x    disklabel: a: size 65536 to 2097055 (32.0M to 1024.0M)                x
+  x                                                                          x
+ qmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: apply   q: close qjw
+ disk: GPT; 2097152 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

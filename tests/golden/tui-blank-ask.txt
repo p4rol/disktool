@@ -1,0 +1,24 @@
+ disktool  blank.img  32.0M  no table
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x                                                                              x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                     32.0M                 no table
+
+        lq new disk qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+        x                                                              x
+        x What is the new disk for? Data: one FFS partition, with no   x
+        x   EFI system partition and no installboot. Boot: the         x
+        x   installer's layout, an EFI system partition and            x
+        x   installboot. The next form shows each field, and you can   x
+        x   change them there.                                         x
+        x                                                              x
+        mqqqqqqqqqqqqqqqqqqqqqqqqqqqq d: data   b: boot   esc: cancel qj
+
+
+
+
+
+ queue: empty                                                           preview
+ disk: no table; 65536 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

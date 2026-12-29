@@ -1,0 +1,24 @@
+ disktool  apply.img  32.0M  new GPT
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x                                                                              x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                     32.0M                 new GPT, empty
+ flq apply: the steps qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+  x                                                                          x
+  x Apply runs these steps when you press y and type the name of the disk.   x
+  x                                                                          x
+  x Before it writes, Apply saves the tables of apply.img in a folder next   x
+  x   to the image.                                                          x
+  x                                                                          x
+  x 1. init gpt                                                              x
+  x    write a new GPT: a protective MBR with the boot code of               x
+  x      /usr/mdec/mbr, usable sectors 34 to 65502, a new disk guid          x
+  x                                                                          x
+  mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: apply   q: close qj
+
+
+
+ queue (1): init gpt                                                    preview
+ disk: new GPT, no entries; 65536 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

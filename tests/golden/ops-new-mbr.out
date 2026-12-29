@@ -1,0 +1,41 @@
+blank.img: 5 operations from new-mbr.ops; nothing is written
+Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
+
+1. init mbr
+   write a new MBR with no entries, with the boot code of /usr/mdec/mbr
+
+2. create mbr0 size=4M type=0c fs=fat16 label=DOS
+   MBR: add entry 0: sectors 2048 to 10239 (4.0M), type 0C FAT32 LBA
+   clear the first 512K, so that no old superblock is found
+   newfs_msdos -F 16 -c 1 -a 32 -L DOS <the letter that the kernel shows for MBR 0>
+   fsck_msdos -n <the letter that the kernel shows for MBR 0> (newfs_msdos can exit 0 on a bad filesystem)
+
+3. create mbr3 size=rest type=openbsd active=yes
+   MBR: add entry 3: sectors 10240 to 65535 (27.0M), type A6 OpenBSD, active
+
+4. create a size=50% fs=ffs1
+   disklabel: write a new disklabel in sector 10241, OpenBSD area 10240 to 65536, with a new duid
+   disklabel: i is MBR entry 0, as the kernel shows it
+   disklabel: add a: offset 10240, size 27648 (13.5M), fstype 4.2BSD
+   clear the first 512K, so that no old superblock is found (not the disklabel sector, if it is there)
+   newfs -O 1 blank.img:a
+
+5. create d size=rest fstype=ext2fs mount=/linux
+   disklabel: add d: offset 38912, size 26624 (13.0M), fstype ext2fs
+   fstab: add <new duid>.d /linux ext2fs rw 1 2 (with a backup of /etc/fstab)
+
+The disk after the queue:
+
+blank.img: 65536 sectors of 512 bytes (32.0M), new MBR
+
+  MBR  type                       start         size           fs     notes
+  0    0C FAT32 LBA                2048         8192     4.0M  fat16  queued: new, with fat16; letter i in the disklabel; label "DOS"
+  3*   A6 OpenBSD                 10240        55296    27.0M         queued: new; holds the disklabel
+
+  new disklabel in sector 10241: OpenBSD area 10240 to 65536 (27.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         10240        27648    13.5M  ffs1                                   queued: new, with ffs1
+  c    unused             0        65536    32.0M
+  d    ext2fs         38912        26624    13.0M                            /linux       queued: new
+  i    MSDOS           2048         8192     4.0M                                         from MBR 0
+exit 0

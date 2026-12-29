@@ -1,0 +1,606 @@
+.\" Copyright (c) 2026 p4rol
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd December 28, 2026
+.Dt DISKTOOL 8
+.Os
+.Sh NAME
+.Nm disktool
+.Nd full-screen partition manager
+.Sh SYNOPSIS
+.Nm disktool
+.Op Fl S Ar sector-size
+.Op Fl f Ar image
+.Op Ar disk ...
+.Nm disktool
+.Cm show
+.Op Fl v
+.Op Fl S Ar sector-size
+.Op Fl f Ar image
+.Op Ar disk ...
+.Nm disktool
+.Cm apply
+.Op Fl n
+.Op Fl S Ar sector-size
+.Brq Fl f Ar image | Ar disk
+.Ar file
+.Nm disktool
+.Cm restore
+.Ar dir
+.Op Ar disk | image
+.Nm disktool
+.Cm resume
+.Op Fl f Ar image | Ar disk
+.Op Cm finish | back
+.Nm disktool
+.Fl V
+.Sh DESCRIPTION
+.Nm
+shows the MBR or GPT and the disklabel of each disk on one screen.
+You put operations in a queue, and the screen shows the disk after the
+queue.
+Nothing is written until you apply the queue.
+.Nm
+can create, delete, format, check, resize, move and copy partitions.
+It can make a new disk that boots, and softraid volumes.
+.Pp
+With no disk, it shows all disks.
+Run it as root to read and write real disks.
+A disk image is a file that holds a whole disk.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl f Ar image
+Read the disk image
+.Ar image .
+.Fl f
+can be given more than once.
+On an image, Apply writes the tables only.
+.It Fl n
+For
+.Cm apply :
+check the operations and print the steps, but write nothing.
+.It Fl S Ar sector-size
+The sector size of an image, in bytes.
+With no
+.Fl S ,
+.Nm
+finds it from the GPT, or uses 512.
+.It Fl V
+Print the version and exit.
+.It Fl v
+For
+.Cm show :
+print more about each partition, such as the softraid metadata.
+.El
+.Pp
+The commands are as follows:
+.Bl -tag -width Ds
+.It Xo
+.Cm show
+.Op Fl v
+.Op Fl S Ar sector-size
+.Op Fl f Ar image
+.Op Ar disk ...
+.Xc
+Print each disk as text: the table, the disklabel, the filesystem on each
+partition and the free space, with notes and warnings.
+.It Xo
+.Cm apply
+.Op Fl n
+.Op Fl S Ar sector-size
+.Brq Fl f Ar image | Ar disk
+.Ar file
+.Xc
+Read the operations in
+.Ar file ,
+one on each line, and check each against the disk after the
+operations before it.
+A
+.Ar file
+of
+.Sq -
+is standard input.
+.Cm apply
+prints the steps of each operation and the disk after them.
+Then it asks you to type the name of the disk, and runs the steps.
+With
+.Fl n ,
+it stops before it asks.
+.It Cm restore Ar dir Op Ar disk | image
+Put back the tables that Apply saved in the backup
+.Ar dir .
+The disk is the one that the backup names, or
+.Ar disk .
+.Cm restore
+refuses a disk that has a partition in use.
+.It Xo
+.Cm resume
+.Op Fl f Ar image | Ar disk
+.Op Cm finish | back
+.Xc
+Show the move that was stopped, and which part of the disk holds what.
+.Cm finish
+copies the rest of the data and writes the tables.
+.Cm back
+puts back the pieces that were copied, and the tables do not change.
+.El
+.Pp
+While a move is stopped,
+.Nm
+does nothing else on that disk until you run
+.Cm resume .
+.Ss The screen
+A bar shows the selected disk from start to end; free space is blank.
+A table shows the entries of the MBR or GPT in disk order, with the
+disklabel partitions under the OpenBSD partition.
+A * marks the active MBR entry.
+The line under the table shows the queue, then the notes of the selected
+row.
+The keys are as follows:
+.Bl -tag -width "page up, page down"
+.It up, down, k, j
+Select a row.
+.It page up, page down
+Move by a page; home and end go to the first and last row.
+.It tab, right, l
+Show the next disk; shift-tab, left and h show the disk before.
+.It enter, i
+Show all that
+.Nm
+knows about the selected row.
+On the disk row, show the warnings.
+.It n
+A new partition in the selected free space.
+On a blank disk, a new disk in one step.
+It asks first: data or boot.
+The answer fills the form.
+The fstab file of the new system goes in
+.Pa /tmp .
+.It d
+Delete the selected partition.
+.It f
+Format: a new filesystem.
+.It c
+Check the filesystem, and repair it if you ask.
+.It e
+A new label for a FAT or ext2 filesystem, with no format.
+.It r
+Resize the selected partition; its start stays.
+On the disk row, use the space at the end of a disk that has grown.
+.It v
+Move the selected partition, with its data.
+.It y
+Copy the selected partition, with its data, to free space of this disk or of
+another disk.
+.It t
+The type, and the flags of an entry.
+On the disk row, a new DUID.
+.It m
+The mount point, for
+.Pa /etc/fstab .
+.It o
+Mount or unmount the selected partition now, or swap it on or off.
+It runs at once, not from the queue, and only when the queue of the disk is
+empty.
+The mount point must be a folder that is there.
+.Nm
+does not unmount
+.Pa / ,
+.Pa /usr
+or
+.Pa /var ,
+and mounts an FFS that is not clean read-only only.
+.It s
+Softraid: a new volume, attach or detach.
+.It u
+Undo the last operation of the queue.
+.It p
+Show the disk as it is now, or the preview again.
+.It w
+Save the queue in a file, for
+.Cm apply .
+The file goes in the current folder or in
+.Pa /tmp .
+.It a
+Show the steps of the queue.
+Press y in that box, then type the name of the disk, to apply them.
+.It ctrl-r
+Read the disks again, and images from their files.
+Each queue is checked again on the disks as they are now.
+When an operation no longer fits,
+.Nm
+asks first, then takes it out of the queue with the operations after it.
+A disk that cannot be read stays on the screen as it was, and Apply refuses
+its queue.
+A new disk shows only when you start
+.Nm
+again.
+.It ctrl-l
+Draw the screen again.
+.It ?
+Help.
+.It q
+Quit.
+.Nm
+asks first when a queue is not empty.
+.El
+.Pp
+A form asks for the values of an operation.
+Up and down choose the field, left and right change a choice, enter puts the
+operation in the queue, and escape cancels.
+If a check fails, the form shows why and keeps your values.
+.Ss Operations
+A
+.Ar file
+holds one operation on each line, as
+.Ql OPERATION PARTITION key=value ... .
+The screen makes the same operations, and
+.Ic w
+saves them in this form.
+A
+.Sq #
+starts a comment.
+A value with blanks goes in double quotes.
+.Pp
+A partition is a letter
+.Cm a
+to
+.Cm p
+of the disklabel, or
+.Cm mbr Ns Ar N
+or
+.Cm gpt Ns Ar N
+for an entry.
+A size is a number of sectors, or bytes with a unit
+.Cm K , M , G
+or
+.Cm T .
+.Ar N Ns Cm %
+is a share of the free space, and
+.Cm rest
+is all of it.
+With no
+.Cm at= ,
+a new partition starts at the first 1M boundary in the first free space
+where it fits.
+.Pp
+The operations are as follows:
+.Bl -tag -width Ds
+.It Cm init gpt | mbr
+A new GPT or MBR, on a disk with no table.
+.Cm init mbr
+writes the boot code of
+.Pa /usr/mdec/mbr .
+.It Cm create Ar partition Cm size= Ns Ar size Op Ar key=value ...
+A new partition.
+The keys are
+.Cm at= ,
+.Cm fs= ,
+.Cm label=
+and, for a letter,
+.Cm fstype=
+and
+.Cm mount= .
+For an entry,
+.Cm type=
+is needed, and
+.Cm name=
+and
+.Cm bootable=
+(GPT) or
+.Cm active=
+(MBR) can follow.
+The first letter makes a new disklabel.
+.It Cm delete Ar partition
+Delete a partition.
+The OpenBSD partition goes only when the disklabel has no letters of its own.
+.It Cm type Ar partition Cm fstype= Ns Ar fstype | Cm type= Ns Ar type
+A new fstype for a letter, or a new type for an entry.
+.It Cm flags Ar entry Ar key=value ...
+New flags for an entry:
+.Cm active= ,
+.Cm name=
+or
+.Cm bootable= .
+.It Cm mount Ar letter Cm path= Ns Ar path
+The mount point in
+.Pa /etc/fstab .
+An empty path means no line.
+.It Cm format Ar partition Cm fs= Ns Ar fs Op Cm label= Ns Ar label
+A new filesystem.
+The data on the partition goes.
+.It Cm duid Cm new | Ar duid Op Cm fstab=no
+A new DUID for the disk: 16 hexadecimal digits, or
+.Cm new
+for one at random, which the steps show.
+It is not 0, and no other disk of the system has it.
+Nothing of the disk can be in use.
+The lines of
+.Pa /etc/fstab
+that name the disk by its old DUID name the new one; the old file goes in
+the backup.
+With
+.Cm fstab=no ,
+.Pa /etc/fstab
+stays as it is.
+.It Cm relabel Ar partition Cm label= Ns Ar label
+A new label for a FAT or ext2 filesystem, with no format.
+.Cm label=\(dq\(dq
+clears it.
+It needs
+.Xr fatlabel 8
+from the dosfstools package for FAT, and
+.Xr e2label 8
+from the e2fsprogs package for ext2.
+The backup holds the sectors of the old label too.
+.It Cm check Ar partition Op Cm repair=yes
+Check the filesystem.
+With
+.Cm repair=yes ,
+also repair it.
+.It Cm resize Ar partition Cm size= Ns Ar size
+A new size, with the same start.
+FFS can only grow, with
+.Xr growfs 8 .
+ext2 can grow and get smaller, with
+.Xr resize2fs 8
+from the e2fsprogs package.
+Swap, and a partition with no filesystem, change in the disklabel only.
+The OpenBSD partition grows with its area.
+.It Cm gpt-fix-end
+Move the backup GPT to the end of a disk that has grown.
+.It Xo
+.Cm area
+.Op Cm start= Ns Ar sector
+.Op Cm end= Ns Ar sector
+.Xc
+The OpenBSD area of the disklabel.
+.Cm start=min
+and
+.Cm end=max
+give the whole OpenBSD partition.
+.It Cm move Ar partition Cm at= Ns Ar sector
+A new start, with the data; the size stays.
+Swap moves in the tables only, and the OpenBSD partition does not move.
+.It Xo
+.Cm copy
+.Oo Ar disk : Oc Ns Ar partition
+.Cm to= Ns Ar partition
+.Op Cm at= Ns Ar sector
+.Op Cm type= Ns Ar type
+.Xc
+A new partition with the data of another partition, from this disk or from
+.Ar disk .
+.It Xo
+.Cm auto
+.Op Cm ram= Ns Ar size
+.Op Cm fstab= Ns Ar file
+.Xc
+The automatic layout of the installer in the OpenBSD area, as
+.Ql disklabel -A ,
+with an FFS on each partition.
+The layout changes with
+.Cm ram= ,
+by default the memory of this machine.
+.Cm fstab=
+writes the fstab lines of the new system to a new
+.Ar file .
+.It Cm installboot
+Make the disk boot: UEFI on a GPT, BIOS on an MBR.
+.It Xo
+.Cm softraid
+.Ar letter
+.Cm level=raid1 | crypto
+.Op Cm with= Ns Ar chunks
+.Op Cm passfile= Ns Ar file
+.Xc
+A new softraid volume, with
+.Xr bioctl 8 .
+Each chunk is a letter of fstype RAID that is not in use.
+.Cm with=
+gives the other chunks, with commas, such as
+.Ql b,sd2:a .
+RAID 1 takes two to four chunks, and CRYPTO one.
+Old softraid metadata on a chunk goes first.
+.It Xo
+.Cm attach
+.Ar letter
+.Op Cm with= Ns Ar chunks
+.Op Cm passfile= Ns Ar file
+.Xc
+Attach the volume of the chunk again.
+.Cm with=
+gives all the other chunks of the volume.
+.It Cm detach Ar letter
+Detach the volume of the chunk.
+The data stays on the chunks.
+.El
+.Pp
+A
+.Ar type
+is
+.Cm openbsd , efi , msdata , linux
+or
+.Cm swap ,
+a hex MBR type, or a GPT GUID.
+An
+.Ar fs
+is
+.Cm ffs1 , ffs2 , fat16 , fat32 , ext2 , swap
+or
+.Cm none .
+With no
+.Cm fs=
+and no
+.Cm fstype= ,
+a new letter gets 4.2BSD with FFS2.
+A partition with
+.Cm fs=none
+gets no filesystem, and old data stays.
+.Pp
+For CRYPTO,
+.Cm passfile=
+gives a file with the passphrase, which root owns and only root can read.
+With no
+.Cm passfile= ,
+.Xr bioctl 8
+asks for the passphrase on the terminal.
+.Ss Apply
+Apply runs the steps of the queue in order.
+Before the first write, it:
+.Bl -bullet
+.It
+saves the tables of the disk in
+.Pa /var/backups/disktool/DUID.STAMP/ ,
+and prints the
+.Cm restore
+command that puts them back;
+.It
+tries each new FFS with
+.Ql newfs -N ,
+and refuses a size that fails;
+.It
+checks that the programs and files that the steps need are there.
+.El
+.Pp
+Before each operation, Apply reads the disk again, and stops if it is not as
+the queue expects.
+After each new filesystem, Apply checks it.
+.Nm
+never changes a partition in use: a mounted filesystem, active swap, or a
+chunk of an attached softraid volume.
+It does not format a partition on top of data in use either.
+.Pp
+A move or copy writes the data in pieces of 1M.
+The journal
+.Pa /var/db/disktool/move.journal
+records which pieces are done.
+The tables change after the last piece.
+After a stop, such as a power cut,
+.Cm resume
+finishes the move or puts it back.
+.Sh ENVIRONMENT
+.Bl -tag -width DISKTOOL_DOSFSTOOLS
+.It Ev DISKTOOL_DOSFSTOOLS
+If
+.Cm none ,
+.Nm
+does not use the dosfstools package.
+.It Ev DISKTOOL_E2FSPROGS
+If
+.Cm none ,
+.Nm
+does not use the e2fsprogs package.
+.It Ev DISKTOOL_NEWDUID
+The DUID that
+.Cm duid new
+takes, in place of one at random, for tests.
+.It Ev NO_COLOR
+If set, the screen has no colours.
+.El
+.Sh FILES
+.Bl -tag -width "/var/db/disktool/move.journal" -compact
+.It Pa /var/backups/disktool/
+the backups of the tables;
+.Nm
+never deletes them
+.It Pa /var/db/disktool/move.journal
+the journal of a move
+.It Pa IMAGE.disktool/
+the backups and the journal of a disk image, next to it
+.It Pa /etc/fstab
+the mount points; before it changes them, Apply saves the old file in the
+backup
+.El
+.Sh EXIT STATUS
+.Ex -std
+A check that fails, a refused operation and the answer no all exit 1.
+A wrong command line exits 2.
+.Sh EXAMPLES
+Look at the disks:
+.Bd -literal -offset indent
+# disktool show
+.Ed
+.Pp
+Check a queue on the second disk, then apply it:
+.Bd -literal -offset indent
+# cat new.ops
+create b size=4G fstype=swap
+create d size=rest fs=ffs2 mount=/srv
+# disktool apply -n sd1 new.ops
+# disktool apply sd1 new.ops
+.Ed
+.Pp
+Use all of a VM disk that has grown:
+.Bd -literal -offset indent
+gpt-fix-end
+resize gpt1 size=rest
+resize k size=rest
+.Ed
+.Pp
+Make a new disk that boots by UEFI:
+.Bd -literal -offset indent
+init gpt
+create gpt0 size=260M type=efi fs=fat32
+create gpt1 size=rest type=openbsd
+auto fstab=/tmp/fstab.new
+installboot
+.Ed
+.Pp
+Make a RAID 1 volume of
+.Pa sd1a
+and
+.Pa sd2a ,
+which both have fstype RAID:
+.Bd -literal -offset indent
+# echo 'softraid a level=raid1 with=sd2:a' | disktool apply sd1 -
+.Ed
+.Sh SEE ALSO
+.Xr softraid 4 ,
+.Xr disklabel 5 ,
+.Xr fstab 5 ,
+.Xr bioctl 8 ,
+.Xr disklabel 8 ,
+.Xr fdisk 8 ,
+.Xr fsck_ffs 8 ,
+.Xr growfs 8 ,
+.Xr installboot 8 ,
+.Xr newfs 8 ,
+.Xr newfs_ext2fs 8 ,
+.Xr newfs_msdos 8
+.Sh AUTHORS
+.An p4rol
+.Sh CAVEATS
+FFS cannot get smaller, and
+.Nm
+does not resize FAT.
+.Xr growfs 8
+adds whole cylinder groups only:
+.Nm
+refuses a size that does not reach the next group, and gives the smallest
+size that does.
+.Pp
+.Xr fsck_ext2fs 8
+stops on many ext2 sizes.
+To check ext2,
+.Nm
+uses
+.Xr e2fsck 8
+when the e2fsprogs package is installed.
+.Pp
+Logical and extended MBR entries can be read, but not changed.
+The OpenBSD partition does not move.
+.Pp
+A softraid operation needs a real disk, not a disk image.

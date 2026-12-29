@@ -1,0 +1,6 @@
+# image: mbr-logical
+# Type, flags, format and check of MBR entries.
+check mbr0 repair=yes
+flags mbr0 active=yes
+type mbr0 type=linux
+format mbr0 fs=ext2 label=data

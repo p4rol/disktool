@@ -1,0 +1,4 @@
+# image: gpt-efi
+# ext2 in an entry whose letter has another fstype (MSDOS, from the EFI
+# type): newfs_ext2fs refuses it without -I.
+format gpt0 fs=ext2

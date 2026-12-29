@@ -1,0 +1,2 @@
+disktool: refuse-duid-zero.ops:3: duid 0000000000000000: a DUID is not 0
+exit 1
