@@ -2114,6 +2114,410 @@ to release 1.1.0.
 | `fatlabel` or `e2label` damages a filesystem | the block device only; the label sectors saved first; a check after; the sums of the files in the root test |
 | Mount of a damaged filesystem panics the kernel | FFS that is not clean is refused; P0 tries a damaged ext2 and FAT on vnd, read-only first |
 
+### Phases 11 to 15: the remaining items (planned 2026-12-29)
+
+After Phase 10 and the user's trial of the screen, these items are left:
+the ones raised in that trial, the list in section 11, and plugged-in
+disks, which the user asked for on 2026-12-29. They go in five phases,
+each a release, in this order (D34).
+
+| Phase | Version | What | Days |
+|---|---|---|---|
+| 11 | 1.2.0 | Plugged-in disks; remove a table; four small fixes | 5 |
+| 12 | 1.3.0 | ext3 and ext4; a new UUID for a filesystem | 4 |
+| 13 | 1.4.0 | Find lost partitions | 8 |
+| 14 | 1.5.0 | Move the OpenBSD partition with all its letters (D6) | 8 |
+| 15 | 1.6.0 | Extended and logical MBR entries (optional) | 6 |
+
+Two items are not phases of disktool: a test on a real arm64 board, and
+a `disktool apply` step in vmtool and netboot. They are at the end.
+
+The eight rules stay as they are. As in Phase 10, each step is its own
+commit with its tests, and `make test` and the root tests that the step
+reaches pass on the test VM before the next step.
+
+Taken by the user on 2026-12-29 (in section 12 too):
+
+- **D21:** a disk that is plugged in opens its own tab at once, with a
+  notice in a pop-up window that says what happened.
+- **D22:** the manual has no word limit. The limit of 25 words in a
+  sentence stays.
+
+#### Facts checked on 2026-12-29
+
+On the test VM (OpenBSD 8.0, e2fsprogs 1.47.3, dosfstools 4.1):
+
+- `mke2fs -t ext3` and `mke2fs -t ext4` make the filesystems.
+- The kernel mounts ext3 read-only and read-write. It does not use the
+  journal; `e2fsck -f -n` passes after a write.
+- The kernel refuses ext4, read-only too, with "specified device does
+  not match mounted device".
+- `tune2fs -U random` gives an ext4 image a new UUID.
+- `fatlabel` of dosfstools 4.1 has no option for the volume ID (the
+  serial number of a FAT filesystem). The port mtools 4.0.50 has
+  `mlabel -n`, which gives a new one.
+- `/dev/hotplug` is root's only, and only one process can open it:
+  `hotplugd(8)` takes it when it runs. `hw.disknames` changes when a disk
+  attaches or detaches, with the DUID of each disk.
+- The move engine (`move.c`) copies a range of sectors in pieces, with a
+  journal. It does not care what the range holds.
+- A VM does not see a USB device that is added while it runs (gate G3).
+  The test of a real stick is on a real machine.
+
+### Phase 11: plugged-in disks and small fixes (1.2.0, 5 days)
+
+#### Plugged-in disks
+
+**What you see.** Within 2 seconds of a plug, the disk has a new tab, and
+the screen shows it (D24). A pop-up window on top says what happened:
+
+```
+┌ new disk ─────────────────────────────────────────┐
+│ sd3 was plugged in: SanDisk Cruzer Blade, 14.9G,   │
+│   a GPT with 1 entry.                              │
+│ It has its own tab now. Nothing is written to it.  │
+└──────────────────────────────────── enter: close ──┘
+```
+
+- The words say what kind of change it was: "was plugged in" for a disk
+  such as a USB stick, "was attached" for a vnd(4) disk, and "softraid
+  volume sd4 was attached" for a volume.
+- Two disks at the same time: one pop-up names both.
+- A disk that goes away, with an empty queue: its tab closes, and the
+  pop-up says "sd3 was unplugged: its tab is closed".
+- A disk that goes away with a queue: the tab stays, marked
+  "unplugged" in the header and in red on the status line. The queue
+  stays. Apply refuses it: "no Apply: sd3 is unplugged". The pop-up says
+  so.
+- The same disk back (the same DUID): disktool reads it again and checks
+  its queue again, as a refresh does (D18). The pop-up says "sd3 is
+  back".
+- A different disk under the name of an unplugged disk with a queue:
+  the pop-up asks before the old queue goes (D26).
+- While a form or another pop-up is open, the notice waits until it
+  closes. During Apply the screen is not shown; after Apply it reads
+  the disks again, as now.
+- With disks named on the command line, or with `-f`, a plug opens no
+  tab (D25): you asked for those disks only.
+
+**How.**
+
+- A helper process, forked before the pledge, as the flusher and the bio
+  helper are: it reads `hw.disknames` every 2 seconds and writes the
+  list to a pipe when it changes (D23). Spike H0 finds the smallest
+  pledge that lets it read the sysctl.
+- The screen waits for a key with a timeout of 250 ms and reads the
+  pipe between keys, in its main loop only.
+- The list is compared by name and DUID with the one the screen knows
+  (`known[]` from Phase 10). New disks are read with `read_disk()`, as
+  at the start. CD, RAM and floppy disks stay out, as now.
+- The name of the device in the notice (such as "SanDisk Cruzer Blade")
+  comes from where H0 finds it: the label the kernel makes, or the
+  SCSI inquiry. With none, the notice gives the size and the table only.
+
+**What changes.** A new source file, watch.c (the helper, and the comparison of
+two lists); `src/main.c` (the fork before the pledge); `src/tui.c` (the
+timeout, tabs that come and go, the pop-up, "unplugged"); `src/disktool.h`.
+
+**Tests.**
+
+- Unit: the comparison of two lists (new, gone, same name with a new
+  DUID, a disk with no DUID yet).
+- Root, a new test_hotplug.sh: the screen in tmux(1), and
+  `vnconfig` attaches and detaches vnd disks under it. It checks the
+  pop-up, the new tab, the tab that closes, a queue on a disk that goes,
+  the same disk back, and a different disk under the same name.
+- Gate G5: a real USB stick, on a real machine.
+
+#### Remove a table (`init none`)
+
+**What you see.** `d` on the disk row of an MBR or GPT with no entries
+asks "delete the MBR of sd2? The disk then has no table". Yes queues
+`init none`. The preview shows "no table".
+
+**Rules (D27).** Only a table with no entries, and no disklabel on the
+disk. Apply saves the sectors first: sector 0, and for a GPT the primary
+header and entries, and the backup at the end. Then it writes zeros over
+them and reads them back.
+
+**Tests.** Unit; FILE tests `init-none-mbr`, `init-none-gpt` and
+`refuse-init-none-entries`; a screen section; a case in
+`test_apply.sh` with `restore`.
+
+#### The note of a new OpenBSD partition
+
+The Notes column says "new, disklabel" (14 characters) instead of
+"new", and the status line says "queued: new; holds the disklabel". It
+tells that the letters under it are in that partition. Golden screens
+change.
+
+#### The start of a new ext2 or FAT partition
+
+From gate G3. ext2 and FAT write in the first sectors of their
+partition. A new letter at the start of the OpenBSD area lies on the
+disklabel (the sector after the start), and Apply refuses it, rightly.
+The form gives that start all the same.
+
+The change: the start field of the form is empty by default, and the
+queue line then has no `at=`. `create` with no `at=` puts FFS and swap
+on the first 1M boundary, as now, and ext2 and FAT on the first 1M
+boundary after the disklabel. The preview shows the start.
+
+**Tests.** Unit (the place of each filesystem); FILE test
+`create-ext2-area-start`; the golden screen of the form.
+
+#### A "read back" line from `restore`
+
+From gate G3. `restore` reads each range back already; now it prints
+"read back: the tables are as written", or the range that differs, as
+Apply does. `test_apply.sh` checks the line.
+
+#### The manual (D22)
+
+`tests/test_docs.sh` and `docs/writing.md` lose the limit of 2000 words.
+The entries that were cut short for it get their full text back: `n`
+(data and boot), `o` and the list of keys.
+
+#### Spike H0 (0.5 day)
+
+- Which pledge lets a process read `hw.disknames`; the cost of a read
+  every 2 seconds.
+- Where the name of a USB disk is: the label that the kernel makes
+  (`disklabel` shows it for a disk with no label), or the SCSI inquiry.
+- What `hw.disknames` shows for a blank stick (no DUID) and for a stick
+  with a disklabel, and how long after the plug.
+- The last two need a real stick: the user plugs one into a machine
+  while a read-only script prints `hw.disknames`.
+
+#### Order of work
+
+1. Spike H0 (0.5 day).
+2. Plugged-in disks (2.5 days).
+3. `init none` (0.5 day).
+4. The note, the start, `restore` and the manual (1.5 days).
+
+#### Gate G5
+
+The user plugs a USB stick into a machine that runs disktool: the tab
+and the pop-up come. The user unplugs it with an empty queue, then with
+a queue, and plugs it back. Then a different stick. Then 1.2.0.
+
+### Phase 12: ext3, ext4 and a new UUID (1.3.0, 4 days)
+
+**What you see.**
+
+- `format` takes `fs=ext3` and `fs=ext4`. disktool runs `mke2fs -t` of
+  e2fsprogs. Without e2fsprogs it refuses: "install e2fsprogs". ext2
+  stays with `newfs_ext2fs` of the base system.
+- `check` runs `e2fsck` on ext3 and ext4, `resize` runs `resize2fs`
+  (grow and shrink, as for ext2), and `relabel` runs `e2label`. Move and
+  copy work as for every filesystem, with a check after.
+- Mount: ext3 can be mounted (`o`, `mount=` and fstab), as the kernel
+  does it. The info box says that OpenBSD does not use its journal. ext4
+  cannot: "OpenBSD cannot mount ext4" (D28).
+- A new UUID: the relabel form (`e`) gets a second field, "new UUID"
+  (no or yes), and FILE gets the operation `uuid PART new`. ext2, ext3
+  and ext4: `tune2fs -U random`. FAT: `mlabel -n` of mtools (D29); it
+  gives a new volume ID. Without the tool: refused, with its name.
+
+**What changes.** `src/ops.c` (fs names, the rules, the operation
+`uuid`), `src/exec.c` (mke2fs, tune2fs, mlabel; backup ranges),
+`src/fsinfo.c` (the UUID and the feature flags in the info box),
+`src/tui.c` (the field), the manual, the README, the fish file.
+
+**Backups.** A new UUID changes the superblock and its backups (ext), or
+the boot sector and its copy (FAT). The backup saves those ranges. An
+ext4 with `metadata_csum` and no `metadata_csum_seed` has a checksum in
+each group descriptor and inode that uses the UUID: tune2fs rewrites
+all of them. No backup can hold that, so disktool refuses it, and says
+why (D30).
+
+**Spikes (0.5 day).**
+
+- X1: an ext3 whose journal needs recovery (the flag `needs_recovery`):
+  does the kernel mount it, and what does `e2fsck` do.
+- U0: `mlabel -n` on a partition device: which sectors change.
+- U1: `tune2fs -U` on ext2, ext3 and ext4, with and without
+  `metadata_csum`: which sectors change.
+
+**Tests.** Unit (the rules); FILE tests (format, check, resize, uuid,
+the refusals); a new root test, test_ext34.sh: format, check,
+resize, mount of ext3, the refusal of an ext4 mount, uuid, restore.
+
+No gate: the root tests are the proof, as in Phase 5.
+
+### Phase 13: find lost partitions (1.4.0, 8 days)
+
+**What you see.** Key `L` (D31) on a disk, or `disktool find DISK`,
+searches the free space of the disk for filesystems and tables that no
+entry holds: an entry deleted by mistake, a disk whose table was
+overwritten.
+
+A pop-up shows the progress ("40%, 95G of 238G, 2 found", esc stops),
+then a list:
+
+```
+┌ found on sd2 ─────────────────────────────────────────┐
+│ > ffs2      sectors 2048 to 4196351       2.0G  /home  │
+│   fat32     sectors 4196352 to 4720639  256.0M  "DATA" │
+│   disklabel sector 4720705: 4 letters, duid 1a2b...   │
+└──────────────────────────── enter: recover   esc: close ┘
+```
+
+Enter on a line queues `recover`: a new entry or letter at exactly that
+place and size, of the right type, with no format. The data stays. The
+preview shows it, and Apply writes only the table.
+
+**What it looks for.** At each 1M boundary, and at sectors 63 and 64 (the
+starts of old disks), it reads the few sectors that tell a filesystem:
+
+- FAT: the boot sector, sector 0;
+- ext2, ext3, ext4: the superblock, sector 2;
+- FFS1 and FFS2: the superblock at 8K and at 64K;
+- a disklabel: its magic number in sector 1 of an old OpenBSD
+  partition, with its letters;
+- a GPT whose primary header is damaged: the backup header at the end
+  of the disk;
+- NTFS and Linux swap: shown, with "not supported".
+
+For each find, the size comes from the superblock, and disktool checks
+that the other fields agree. Only what passes is in the list.
+
+**Rules (D31).**
+
+- The search only reads. It looks in the free space by default; the
+  whole disk on request.
+- `recover` writes the table only. It refuses a place that overlaps an
+  entry or a letter.
+- Apply reads the superblock again before it writes, and stops when it
+  is gone.
+- A quick search only, in this phase: the boundaries above. A search of
+  every sector takes hours on a large disk; it is later, if at all.
+
+**What changes.** A new source file, find.c (the search, with the probes of
+`fsinfo.c`); the operation `recover` in `src/ops.c`; the command `find`
+in `src/main.c`; the key, the progress and the list in `src/tui.c`.
+
+**Tests.** Disk images with lost partitions (`tests/images`: a deleted
+FFS2, a FAT32, an ext2, a lost disklabel, a GPT with no primary header);
+unit; FILE tests of `recover`; golden screens; a root test that deletes
+an entry with data, finds it, recovers it, and compares the sums of the
+files.
+
+**Spike F0 (0.5 day).** The time of a quick search on the 8G test disk,
+and how many false finds it gives on a disk full of old data.
+
+### Phase 14: move the OpenBSD partition (1.5.0, 8 days)
+
+D6 put it after 1.0.0. `move gpt1 at=SECTOR` (or `mbr3`), and `v` on the
+OpenBSD partition, move the entry, the disklabel and all its letters
+with their data. c stays the whole disk. Letters that the kernel makes
+from other entries (such as i, from the EFI partition) do not move. It
+makes room at the start of a disk, such as for an EFI partition on an
+old MBR disk, or for a FAT partition before it to grow.
+
+**How.**
+
+- One range: from the disklabel to the end of the last letter. The move
+  engine copies it in pieces, with the journal, so `resume finish` and
+  `resume back` work as for one partition.
+- Then the new tables: the start of the entry, the bounds of the
+  disklabel, and the offset of each letter move by the same number of
+  sectors. The disklabel is written at its new place and read back.
+- The DUID and the letters stay, so the fstab lines stay.
+
+**Rules (D32).**
+
+- Nothing on the disk in use: no letter mounted, no swap, no chunk. So
+  not the disk of the running system; a second disk, or a disk from
+  another machine.
+- A disk that boots by MBR: the boot code in the OpenBSD partition
+  holds the place of `/boot`, so the queue runs `installboot` again
+  after the move. A disk that boots by EFI on a GPT needs nothing more.
+  disktool finds out from the disk, and says it.
+
+**What changes.** `src/ops.c` (the rule of D6 goes, the operation shifts
+every letter), `src/exec.c` (the range, the tables), `src/move.c` (only
+if M0 finds that it must), the manual.
+
+**Tests.** Unit (the shift of the label); FILE tests; the crash test of
+Phase 6 on the whole area (stops at random pieces, then finish or back,
+and the sums of the files); a root test; the boot test of Phase 7 (a VM
+starts from the disk after the move), by MBR and by EFI.
+
+**Spike M0 (0.5 day).** The engine with a range that holds a disklabel
+and several filesystems; how to find out that a disk boots by MBR.
+
+#### Gate G6
+
+As G2: the user watches a power cut in the middle of a move of the
+OpenBSD partition, then `resume finish` and the sums; and a VM that
+boots from a disk after its OpenBSD partition moved. Then 1.5.0.
+
+### Phase 15: extended and logical MBR entries (1.6.0, optional, 6 days)
+
+**What you see.** `create mbrN type=extended` makes an extended entry
+(type 0F) in a free slot of the MBR. Logical entries go in it:
+`create mbr4`, `mbr5` and so on. Delete, type, format, check, resize
+and move work on logical entries. The extended entry itself can be
+deleted when it is empty, but not resized or moved in this phase.
+
+**How.** disktool reads the chain of EBRs already (the image
+`mbr-logical`); it now writes it too. `fdisk(8)` reads the chain, and the
+tests compare with it (rule 7). The OpenBSD partition cannot be logical:
+OpenBSD does not boot from one, and disktool refuses it.
+
+**Why optional (D33).** Only disks shared with old Windows or Linux
+systems use logical entries. OpenBSD does not need them, and GPT has
+no limit of four entries.
+
+**Tests.** Unit (the chain); FILE tests; golden screens; a root test
+where fdisk and disktool show the same chain, and Linux-type and FAT
+filesystems in logical entries pass their checks.
+
+### Not phases of disktool
+
+- **arm64 on a real board.** It needs a board, such as a Raspberry Pi 4.
+  When the board is there: a build, `make test`, and the root tests on a
+  USB disk of the board (1 day). The board is the user's.
+- **A `disktool apply` step in vmtool and netboot.** A FILE could give
+  the disk layout of a new VM or of an install. That work is in those
+  repositories, with their own plans. It is best after 1.2.0, when the
+  operations and their FILE lines are steady.
+
+#### Decisions
+
+D21 and D22 are taken (above). The user took D23 to D34 on 2026-12-29,
+every proposal. They are in section 12 too.
+
+| # | Decision | Taken | Other choices |
+|---|---|---|---|
+| D23 | How the screen sees a plug | a helper reads `hw.disknames` every 2 seconds | `/dev/hotplug` (only one reader, and `hotplugd` takes it); only `ctrl-r` |
+| D24 | The tab of a new disk | it becomes the selected tab, under the pop-up | it opens behind the selected tab |
+| D25 | Disks named on the command line, and `-f` | a plug opens no tab | a tab in every case |
+| D26 | A different disk under the name of an unplugged disk with a queue | ask before the old queue goes; no keeps it, and the new disk waits | drop the queue with a notice; keep both tabs |
+| D27 | `init none` | only a table with no entries and no disklabel | also a table with entries (which then go) |
+| D28 | ext4 | format, check, resize, relabel and uuid with e2fsprogs; mount refused, as the kernel refuses it | no ext4 at all; ext3 only |
+| D29 | A new FAT volume ID | `mlabel -n` from the port mtools, when installed | own code that writes the 4 bytes (against rule 6, as in D17); ext only |
+| D30 | A new UUID with `metadata_csum` | refused, unless the filesystem has `metadata_csum_seed` | allowed with no backup of the checksums |
+| D31 | Find lost partitions | key `L`; the free space; the quick search; `recover` writes the table only | key `x`; the whole disk always; also a search of every sector |
+| D32 | Move of the OpenBSD partition | only with nothing on the disk in use; `installboot` again on a disk that boots by MBR | also with letters mounted (not safe) |
+| D33 | Logical MBR entries | Phase 15, optional, last | drop them from the plan |
+| D34 | The order of the phases | 11, 12, 13, 14, 15 | 14 before 13; 11 only, then stop |
+
+#### Risks
+
+| Risk | What we do |
+|---|---|
+| The helper costs CPU or misses a quick unplug and plug | one sysctl every 2 seconds is small; the DUID tells the same disk from a different one |
+| A disk is read while it attaches, and the read fails | the tab shows "cannot be read (why)", as a refresh does, and the next change reads it again |
+| The kernel mounts an ext3 whose journal needs recovery, and loses data | X1 first; refused if so, with "run check first" |
+| A quick search finds false filesystems in old data | each find must pass the checks of its superblock; the list says what it found; `recover` writes no data, and `restore` puts the table back |
+| A power cut in the middle of a move of the whole OpenBSD partition | the journal of Phase 6; the crash test; gate G6 |
+| A logical chain that other systems read in another way | fdisk as the reference; Phase 15 is optional |
+
+Phases 11 to 14 are about 25 working days; Phase 15 adds about 6.
+
 Phases 0 to 6 are the core: about 57 working days. With Phases 7 and 9 it is
 about 68 days; Phase 8 adds about 8 more.
 
@@ -2135,6 +2539,8 @@ about 68 days; Phase 8 adds about 8 more.
 
 ## 11. After 1.0.0
 
+Phases 11 to 15 (section 9) plan most of the items below.
+
 - Moving the OpenBSD partition with all its letters (D6).
 - arm64 tested on a real board, such as a Raspberry Pi 4.
 - A step in vmtool and netboot that uses `disktool apply` for disk layouts.
@@ -2153,7 +2559,9 @@ about 68 days; Phase 8 adds about 8 more.
 ## 12. Decisions
 
 Taken by the user on 2026-12-25: every recommendation (D1 to D15), and on
-2026-12-29: every proposal of Phase 10 (D16 to D20). The column "Other
+2026-12-29: every proposal of Phase 10 (D16 to D20), D21 and D22, and
+every proposal of Phases 11 to 15 (D23 to D34).
+The column "Other
 choices" keeps what was not chosen.
 
 | # | Decision | Taken | Other choices |
@@ -2178,3 +2586,17 @@ choices" keeps what was not chosen.
 | D18 | Refresh with a queue | the queue stays, checked again; ask before an operation goes | refuse a refresh while a queue is not empty |
 | D19 | New DUID on a disk in use | refused | allowed, with the fstab lines changed |
 | D20 | Keys | refresh `ctrl-r`; relabel `e`; mount and unmount `o`; new DUID `t` on the disk row | `R`, `L` and `M` (capitals, which disktool does not use yet); `i` for the DUID, as `disklabel -E` (but `i` is the info box) |
+| D21 | A disk that is plugged in | opens its own tab at once, with a pop-up notice that says what happened (the user's words) | a notice only, and the tab with `ctrl-r` |
+| D22 | The length of the manual | no word limit; 25 words a sentence stays (the user's words) | at most 2000 words |
+| D23 | How the screen sees a plug | a helper reads `hw.disknames` every 2 seconds | `/dev/hotplug` (only one reader, and `hotplugd` takes it); only `ctrl-r` |
+| D24 | The tab of a new disk | it becomes the selected tab, under the pop-up | it opens behind the selected tab |
+| D25 | Disks named on the command line, and `-f` | a plug opens no tab | a tab in every case |
+| D26 | A different disk under the name of an unplugged disk with a queue | ask before the old queue goes; no keeps it, and the new disk waits | drop the queue with a notice; keep both tabs |
+| D27 | `init none` | only a table with no entries and no disklabel | also a table with entries (which then go) |
+| D28 | ext4 | format, check, resize, relabel and uuid with e2fsprogs; mount refused, as the kernel refuses it | no ext4 at all; ext3 only |
+| D29 | A new FAT volume ID | `mlabel -n` from the port mtools, when installed | own code that writes the 4 bytes (against rule 6, as in D17); ext only |
+| D30 | A new UUID with `metadata_csum` | refused, unless the filesystem has `metadata_csum_seed` | allowed with no backup of the checksums |
+| D31 | Find lost partitions | key `L`; the free space; the quick search; `recover` writes the table only | key `x`; the whole disk always; also a search of every sector |
+| D32 | Move of the OpenBSD partition | only with nothing on the disk in use; `installboot` again on a disk that boots by MBR | also with letters mounted (not safe) |
+| D33 | Logical MBR entries | Phase 15, optional, last | drop them from the plan |
+| D34 | The order of the phases | 11, 12, 13, 14, 15 | 14 before 13; 11 only, then stop |
