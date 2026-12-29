@@ -105,6 +105,7 @@ read_duids(void)
 struct sources {
 	struct dt_src	*src;
 	int		 n;
+	int		 all;		/* no disk named: all disks (D25) */
 	struct dt_uses	 uses;
 	int		 status;
 };
@@ -267,8 +268,10 @@ open_sources(int argc, char *argv[], const char *opts, int *verbose,
 	}
 	names = argv;
 	nnames = argc;
-	if (nnames == 0 && nimages == 0)
+	if (nnames == 0 && nimages == 0) {
 		names = all_disks(&nnames);
+		s->all = 1;
+	}
 	if (nnames > 0) {
 		dt_bio_start();		/* before pledge(2) */
 		dt_uses_load(&s->uses);
@@ -346,7 +349,7 @@ cmd_tui(int argc, char *argv[])
 	struct sources s;
 	struct dt_disk *disks;
 	char **bad, jpath[1024];
-	int i, n = 0, nbad = 0, verbose = 0;
+	int i, n = 0, nbad = 0, verbose = 0, watch = -1;
 
 	if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))
 		errx(1, "the screen needs a terminal; for text, use "
@@ -374,6 +377,9 @@ cmd_tui(int argc, char *argv[])
 		}
 	if (i < s.n && start_flushers(&s, jpath) == -1)
 		return 1;
+	/* Disks that come and go: only when the screen shows all (D25). */
+	if (s.all)
+		watch = dt_watch_start(2);
 	dt_tui_start();
 	if (tui_unveil(&s) == -1) {
 		dt_tui_stop();
@@ -391,7 +397,7 @@ cmd_tui(int argc, char *argv[])
 			n++;
 	}
 	dt_uses_free(&s.uses);
-	if (n > 0 && dt_tui(disks, n) == -1)
+	if (n > 0 && dt_tui(disks, n, watch) == -1)
 		s.status = 1;
 	else if (n == 0)
 		dt_tui_stop();

@@ -224,6 +224,11 @@ struct dt_disk {
 	int		 planboot;	/* the queue runs installboot */
 	int		 isvol;		/* a softraid volume: vol */
 	struct dt_biovol vol;
+	int		 unplugged;	/* the screen: the disk went away, and
+					   its queue stays (D21) */
+	char		 waits[18];	/* unplugged: the DUID of the
+					   different disk that waits, "-"
+					   for none (D26) */
 	char		 unread[128];	/* the screen: why a refresh could not
 					   read the disk; it shows the disk as
 					   read before */
@@ -624,6 +629,8 @@ int		 dt_copy_blocks(const struct dt_src *, uint64_t, uint64_t,
 int		 dt_sync(const struct dt_src *, char *, size_t);
 int		 dt_flusher_start(const char *const *, int, const char *, char *,
 		    size_t);
+int		 dt_flusher_add(const char *, char *, size_t);
+void		 dt_flusher_drop(const char *);
 #ifdef DT_TEST
 void		 dt_stop_here(int);
 void		 dt_stop_reset(void);
@@ -633,7 +640,17 @@ int		 dt_test_run(char *const [], char *, size_t);
 /* tui.c */
 void		 dt_tui_start(void);
 void		 dt_tui_stop(void);
-int		 dt_tui(struct dt_disk *, int);
+int		 dt_tui(struct dt_disk *, int, int);
+
+/* watch.c: the disks that come and go (D21, D23). */
+struct dt_dname {
+	char		 name[16];
+	char		 duid[17];	/* "" when the disk has none */
+};
+int		 dt_dnames_parse(const char *, struct dt_dname *, int);
+int		 dt_dnames_find(const struct dt_dname *, int, const char *);
+int		 dt_watch_start(int);
+int		 dt_watch_read(int, char *, size_t);
 
 /* progress.c */
 enum dt_prog_tool {

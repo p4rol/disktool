@@ -1,8 +1,8 @@
  disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
 lqlq help qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkqk
 x x                                                                         -x x
-mqx   operation that no longer fits goes, with the ones after it, when you   xqj
- Px   say yes                                                                x
+mqx   is written to it. A disk that you unplug keeps its tab while its       xqj
+ Px   queue is not empty                                                     x
  dx ctrl-l: draw the screen again                                            x
  Gx ?: this help                                                             x
  Gx q: quit                                                                  x

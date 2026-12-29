@@ -30,7 +30,7 @@ ALL_CFLAGS=	$(WARNFLAGS) $(CFLAGS) -Isrc
 LIBSRCS=	src/auto.c src/exec.c src/fsinfo.c src/gpt.c src/io.c src/label.c \
 		src/mbr.c src/model.c src/move.c src/ops.c src/progress.c \
 		src/show.c src/softraid.c src/use.c src/util.c src/view.c \
-		src/write.c
+		src/watch.c src/write.c
 SRCS=		src/main.c src/tui.c $(LIBSRCS)
 HDRS=		src/disktool.h
 
@@ -92,6 +92,7 @@ test-root: $(PROG) disktool-test tests/mkimg
 	sh tests/root/test_relabel.sh
 	sh tests/root/test_duid.sh
 	sh tests/root/test_mount.sh
+	sh tests/root/test_hotplug.sh
 
 install: $(PROG)
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man8 \

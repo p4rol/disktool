@@ -67,6 +67,9 @@ struct tui {
 					   "queue it" */
 	char		 known[1024];	/* hw.disknames at the start: ",sd0,"
 					   */
+	int		 watch;		/* the watcher's pipe, or -1 (D23) */
+	int		 based;		/* its first list came */
+	char		 last[1024];	/* its last list */
 };
 
 /* The disk on the screen: the preview, or the disk as it is now. */
@@ -143,8 +146,9 @@ draw_title(const struct tui *t)
 	int i, x, len;
 
 	dt_human(d->nsect * d->secsize, hs, sizeof(hs));
-	snprintf(left, sizeof(left), " disktool  %s  %s  %s%s%s%s%s%s",
-	    base(d->name), hs, d->newtable ? "new " : "", tables[d->table],
+	snprintf(left, sizeof(left), " disktool  %s  %s%s  %s%s%s%s%s%s",
+	    base(d->name), hs, d->unplugged ? "  unplugged" : "",
+	    d->newtable ? "new " : "", tables[d->table],
 	    d->haslabel ? "  duid " : "", !d->haslabel ? "" :
 	    d->duid[0] != '\0' ? d->duid : "<new duid>",
 	    d->isvol ? "  softraid " : "",
@@ -365,6 +369,11 @@ draw_status(const struct tui *t)
 	if (t->msg[0] != '\0') {
 		snprintf(line, sizeof(line), " %s", t->msg);
 		bad = t->msgbad;
+	} else if (t->disks[t->cur].unplugged) {
+		snprintf(line, sizeof(line), " %s is unplugged. The screen "
+		    "shows it as it was; its queue waits for the disk",
+		    base(t->disks[t->cur].name));
+		bad = 1;
 	} else if (t->disks[t->cur].unread[0] != '\0') {
 		snprintf(line, sizeof(line), " %s cannot be read (%s); this is "
 		    "how it was", base(t->disks[t->cur].name),
@@ -672,6 +681,9 @@ static const char *help_text[] = {
 	"ctrl-r: read the disks again; each queue is checked again, and an "
 	    "operation that no longer fits goes, with the ones after it, "
 	    "when you say yes",
+	"A disk that you plug in gets its own tab, and a box tells you. "
+	    "Nothing is written to it. A disk that you unplug keeps its "
+	    "tab while its queue is not empty",
 	"ctrl-l: draw the screen again",
 	"?: this help",
 	"q: quit",
@@ -2286,7 +2298,7 @@ drop_disk(struct tui *t, int k)
 	memmove(&t->top[k], &t->top[k + 1], n * sizeof(t->top[0]));
 	t->ndisks--;
 	rebase(t);
-	if (t->cur > k)
+	if (t->cur > k || t->cur >= t->ndisks)
 		t->cur--;
 }
 
@@ -2460,6 +2472,9 @@ reread(struct tui *t)
 	memcpy(oldpv, t->pv, n * sizeof(*oldpv));
 	memcpy(oldq, t->q, n * sizeof(*oldq));
 	for (k = 0; k < n; k++) {
+		/* An unplugged disk waits for the watcher (D21). */
+		if (old[k].unplugged)
+			continue;
 		if ((old[k].image ? read_image(&old[k], d, why, sizeof(why)) :
 		    read_disk(old[k].name, d, why, sizeof(why))) == -1) {
 			/* "gone.img: No such file": the name shows already. */
@@ -2477,7 +2492,7 @@ reread(struct tui *t)
 	}
 	/* Then the queues: a copy from another disk finds it read again. */
 	for (k = 0; k < n; k++) {
-		if (t->disks[k].unread[0] != '\0')
+		if (t->disks[k].unread[0] != '\0' || t->disks[k].unplugged)
 			continue;
 		if (t->q[k].n == 0) {
 			t->pv[k] = t->disks[k];
@@ -2512,7 +2527,11 @@ reread(struct tui *t)
 	}
 	t->now = t->now && t->disks[t->cur].unread[0] == '\0';
 	load_rows(t);
-	new_disks(t, added, sizeof(added));
+	/* With the watcher, new disks have their tabs already. */
+	if (t->watch == -1)
+		new_disks(t, added, sizeof(added));
+	else
+		added[0] = '\0';
 	if (lost > 0)
 		message(t, 1, "read the disks again; %d out of the queue%s%s",
 		    lost, nq > 1 ? "s" : " of ", nq > 1 ? "" :
@@ -2535,6 +2554,304 @@ out:
 	free(d);
 }
 
+/* The tab of the disk name (not an image), or -1. */
+static int
+tab_of(const struct tui *t, const char *name)
+{
+	int k;
+
+	for (k = 0; k < t->ndisks; k++)
+		if (!t->disks[k].image &&
+		    strcmp(base(t->disks[k].name), name) == 0)
+			return k;
+	return -1;
+}
+
+/* "SanDisk Cruzer Blade, 14.9G, a GPT with 1 entry", for the notice. */
+static void
+describe(const struct dt_disk *d, char *buf, size_t size)
+{
+	char model[64], hs[16], tab[64];
+	size_t len;
+
+	dt_strlcpy(model, d->packname, sizeof(model));
+	len = strlen(model);
+	while (len > 0 && model[len - 1] == ' ')
+		model[--len] = '\0';
+	if (strcmp(model, "fictitious") == 0)
+		model[0] = '\0';
+	dt_human(d->nsect * d->secsize, hs, sizeof(hs));
+	if (d->table == DT_TAB_NONE)
+		snprintf(tab, sizeof(tab), "%s", d->haslabel ?
+		    "no table, a disklabel" : "no table");
+	else
+		snprintf(tab, sizeof(tab), "%s with %d entr%s",
+		    d->table == DT_TAB_GPT ? "a GPT" : "an MBR", d->nouter,
+		    d->nouter == 1 ? "y" : "ies");
+	snprintf(buf, size, "%s%s%s, %s", model, model[0] != '\0' ? ", " : "",
+	    hs, tab);
+}
+
+/*
+ * Disk k came back while its tab was unplugged (D21, D26). The same disk
+ * (its DUID): read again, and its queue checked again, with a question
+ * before operations go (D18). A different disk: a question before the
+ * queue of the old one goes; no keeps it, and the new disk waits.
+ */
+static void
+disk_back(struct tui *t, int k, const struct dt_dname *e, struct dt_disk *d,
+    char *line, size_t lsize)
+{
+	struct dt_disk *old = NULL, *oldpv = NULL;
+	struct dt_queue *oldq = NULL;
+	char why[256], q[800];
+	const char *name = base(t->disks[k].name);
+	int kept, n = t->q[k].n;
+
+	/*
+	 * The DUID of the label as read now: hw.disknames shows none until
+	 * the kernel reads the label, which can be after the list came.
+	 */
+	(void)e;
+	line[0] = '\0';
+	if (d->duid[0] == '\0' || strcmp(d->duid, t->disks[k].duid) != 0) {
+		/* Asked once: the answer stays for that disk. */
+		if (strcmp(t->disks[k].waits, d->duid[0] != '\0' ? d->duid :
+		    "-") == 0)
+			return;
+		snprintf(q, sizeof(q), "%s is a different disk now (DUID %s; "
+		    "the queue is for %s). Take out the queue of the old disk "
+		    "(%d operation%s), and show the new disk?", name,
+		    d->duid[0] != '\0' ? d->duid : "none",
+		    t->disks[k].duid[0] != '\0' ? t->disks[k].duid : "none",
+		    n, n == 1 ? "" : "s");
+		if (!ask(t, "a different disk", q)) {
+			dt_strlcpy(t->disks[k].waits, d->duid[0] != '\0' ?
+			    d->duid : "-", sizeof(t->disks[k].waits));
+			snprintf(line, lsize, "%s: the queue of the old disk "
+			    "stays. The new disk shows when that queue is empty "
+			    "(u undoes it).", name);
+			return;
+		}
+		t->disks[k] = *d;
+		t->pv[k] = *d;
+		queue_reset(t, k);
+		t->sel[k] = t->top[k] = 0;
+		snprintf(line, lsize, "%s: the queue of the old disk is out, "
+		    "and the new disk is shown.", name);
+		return;
+	}
+	if ((old = malloc(sizeof(*old))) == NULL ||
+	    (oldpv = malloc(sizeof(*oldpv))) == NULL ||
+	    (oldq = malloc(sizeof(*oldq))) == NULL) {
+		free(old);
+		free(oldpv);
+		snprintf(line, lsize, "%s is back, but disktool is out of "
+		    "memory.", name);
+		return;
+	}
+	*old = t->disks[k];
+	*oldpv = t->pv[k];
+	*oldq = t->q[k];
+	t->disks[k] = *d;
+	kept = dt_queue_replay(&t->q[k], &t->disks[k], &t->pv[k], why,
+	    sizeof(why));
+	if (kept < n) {
+		snprintf(q, sizeof(q), "%s is back, but %d operation%s of its "
+		    "queue no longer fit%s. The first is \"%s\": %s. Take %s out "
+		    "of the queue?", name, n - kept, n - kept == 1 ? "" : "s",
+		    n - kept == 1 ? "s" : "", oldq->op[kept].text, why,
+		    n - kept == 1 ? "it" : "them");
+		if (!ask(t, "disk back", q)) {
+			t->disks[k] = *old;
+			t->pv[k] = *oldpv;
+			t->q[k] = *oldq;
+			t->disks[k].unplugged = t->pv[k].unplugged = 0;
+			dt_strlcpy(t->disks[k].unread, "back, but its queue does "
+			    "not fit: ctrl-r checks it again",
+			    sizeof(t->disks[k].unread));
+			dt_strlcpy(t->pv[k].unread, t->disks[k].unread,
+			    sizeof(t->pv[k].unread));
+			rebase(t);
+			snprintf(line, lsize, "%s is back. Its queue stays as it "
+			    "was, and Apply refuses it until ctrl-r.", name);
+			goto out;
+		}
+	}
+	snprintf(line, lsize, "%s is back: the same disk. Its queue was "
+	    "checked again%s.", name, kept < n ? ", and what no longer fits "
+	    "is out" : "");
+out:
+	free(old);
+	free(oldpv);
+	free(oldq);
+}
+
+/*
+ * The watcher's list changed: tabs for disks that came (D21), and the
+ * selected tab is the last new one (D24); tabs that close, or stay as
+ * "unplugged" with their queue; disks that came back. One pop-up tells
+ * what happened.
+ */
+static void
+disks_changed(struct tui *t, const char *list)
+{
+	struct dt_dname now[64];
+	struct dt_disk *d;
+	char lines[32][DT_INFOLEN], why[256], desc[256], one[40];
+	const char *title, *name;
+	int i, k, n, nl = 0, shown = -1, kinds = 0, nq;
+
+	n = dt_dnames_parse(list, now, NELEM(now));
+	if ((d = malloc(sizeof(*d))) == NULL)
+		return;
+	t->msg[0] = '\0';	/* the status line shows what is now */
+	/* Disks that went away. */
+	for (k = 0; k < t->ndisks && nl < NELEM(lines); k++) {
+		name = base(t->disks[k].name);
+		if (t->disks[k].image || t->disks[k].unplugged ||
+		    dt_dnames_find(now, n, name) != -1)
+			continue;
+		kinds |= 2;
+		if (t->q[k].n == 0 && t->ndisks > 1) {
+			snprintf(lines[nl++], DT_INFOLEN, "%s was unplugged: its "
+			    "tab is closed.", name);
+			drop_disk(t, k);
+			k--;
+			continue;
+		}
+		nq = t->q[k].n;
+		t->disks[k].unplugged = t->pv[k].unplugged = 1;
+		t->disks[k].waits[0] = '\0';
+		snprintf(lines[nl++], DT_INFOLEN, "%s was unplugged. Its queue "
+		    "(%d operation%s) stays, and Apply refuses it until the disk "
+		    "is back.", name, nq, nq == 1 ? "" : "s");
+	}
+	/* Disks that came, or came back. */
+	for (i = 0; i < n && nl < NELEM(lines); i++) {
+		k = tab_of(t, now[i].name);
+		if (k >= 0 && !t->disks[k].unplugged)
+			continue;
+		memset(d, 0, sizeof(*d));
+		if (read_disk(now[i].name, d, why, sizeof(why)) == -1) {
+			if (k >= 0)
+				continue;
+			dt_strlcpy(d->name, now[i].name, sizeof(d->name));
+			dt_strlcpy(d->unread, why, sizeof(d->unread));
+		}
+		if (k >= 0) {
+			kinds |= 4;
+			disk_back(t, k, &now[i], d, lines[nl], DT_INFOLEN);
+			if (lines[nl][0] != '\0')
+				nl++;
+			continue;
+		}
+		if (add_disk(t, d) == -1) {
+			snprintf(lines[nl++], DT_INFOLEN, "%s came, but disktool "
+			    "is out of memory.", now[i].name);
+			continue;
+		}
+		kinds |= 1;
+		shown = t->ndisks - 1;
+		if (d->unread[0] != '\0') {
+			snprintf(lines[nl++], DT_INFOLEN, "%s came, but it cannot "
+			    "be read (%s). ctrl-r reads it again.", now[i].name,
+			    d->unread);
+			continue;
+		}
+		describe(d, desc, sizeof(desc));
+		snprintf(lines[nl++], DT_INFOLEN, "%s%s %s: %s. It has its own "
+		    "tab now. Nothing is written to it.", d->isvol ?
+		    "softraid volume " : "", now[i].name, d->isvol ||
+		    strncmp(now[i].name, "vnd", 3) == 0 ? "was attached" :
+		    "was plugged in", desc);
+	}
+	free(d);
+	/* The names of the disks there are now: ctrl-r tells of no new one. */
+	dt_strlcpy(t->known, ",", sizeof(t->known));
+	for (i = 0; i < n; i++) {
+		snprintf(one, sizeof(one), "%s,", now[i].name);
+		strlcat(t->known, one, sizeof(t->known));
+	}
+	if (shown >= 0) {
+		t->cur = shown;
+		t->now = 0;
+	}
+	load_rows(t);
+	if (nl == 0)
+		return;
+	title = kinds == 1 ? "new disk" : kinds == 2 ? "disk unplugged" :
+	    kinds == 4 ? "disk back" : "disks";
+	(void)dialogue(t, title, lines, nl, NULL);
+}
+
+/*
+ * An unplugged disk whose queue is empty now (it was undone): the disk
+ * that has its name now shows, or else its tab closes.
+ */
+static void
+settle_unplugged(struct tui *t)
+{
+	struct dt_dname now[64];
+	struct dt_disk *d;
+	char why[256];
+	const char *name;
+	int k, n;
+
+	for (k = 0; k < t->ndisks; k++)
+		if (t->disks[k].unplugged && t->q[k].n == 0)
+			break;
+	if (k == t->ndisks || (d = malloc(sizeof(*d))) == NULL)
+		return;
+	n = dt_dnames_parse(t->last, now, NELEM(now));
+	for (k = 0; k < t->ndisks; k++) {
+		if (!t->disks[k].unplugged || t->q[k].n != 0)
+			continue;
+		name = base(t->disks[k].name);
+		if (dt_dnames_find(now, n, name) != -1 &&
+		    read_disk(name, d, why, sizeof(why)) == 0) {
+			t->disks[k] = *d;
+			t->pv[k] = *d;
+			queue_reset(t, k);
+			t->sel[k] = t->top[k] = 0;
+			message(t, 0, "%s: its queue is empty, so the disk that "
+			    "is there now shows", name);
+		} else if (t->ndisks > 1) {
+			message(t, 0, "%s is unplugged and its queue is empty: "
+			    "its tab is closed", name);
+			drop_disk(t, k);
+			k--;
+		}
+	}
+	free(d);
+	load_rows(t);
+}
+
+/* Reads the watcher's pipe; its first list is where the screen starts. */
+static void
+watch_poll(struct tui *t)
+{
+	char list[1024];
+	int r;
+
+	if ((r = dt_watch_read(t->watch, list, sizeof(list))) == -1) {
+		close(t->watch);
+		t->watch = -1;
+		return;
+	}
+	if (r == 1) {
+		if (!t->based) {
+			t->based = 1;
+			dt_strlcpy(t->last, list, sizeof(t->last));
+		} else if (strcmp(list, t->last) != 0) {
+			dt_strlcpy(t->last, list, sizeof(t->last));
+			disks_changed(t, list);
+		}
+	}
+	if (t->based)
+		settle_unplugged(t);
+}
+
 /*
  * Runs the queue of the current disk: the user types the name of the disk
  * first. The steps print on the terminal, out of curses; then the disk is
@@ -2548,8 +2865,8 @@ run_queue(struct tui *t)
 	struct dt_run run;
 	struct field f[1];
 	const char *name;
-	char err[512] = "", about[256], added[128] = "";
-	int c, done, n = q->n, rc, i, sr = 0;
+	char err[512] = "", about[256], added[128] = "", dname[256];
+	int c, done, n = q->n, rc, i, sr = 0, flushed = 0;
 
 	for (i = 0; i < q->n; i++)
 		if (q->op[i].kind == DT_OP_SOFTRAID ||
@@ -2577,10 +2894,22 @@ run_queue(struct tui *t)
 			break;
 		snprintf(err, sizeof(err), "that is not %s", name);
 	}
+	/*
+	 * A disk that came while the screen runs: the flusher has it for
+	 * this Apply only, so that it can go away after (D21).
+	 */
+	dt_strlcpy(dname, d->name, sizeof(dname));
+	if (!d->image && (flushed = dt_flusher_add(dname, err,
+	    sizeof(err))) == -1) {
+		message(t, 1, "no Apply: %s", err);
+		return;
+	}
 	dt_run_init(&run, d);
 	dt_tui_stop();
 	printf("\n");
 	done = dt_apply(&run, d, q);
+	if (flushed == 1)
+		dt_flusher_drop(dname);
 	printf("\nPress Enter to go back to the screen. ");
 	fflush(stdout);
 	while ((c = getchar()) != EOF && c != '\n')
@@ -2623,6 +2952,11 @@ act_apply(struct tui *t)
 
 	if (q->n == 0) {
 		message(t, 1, "%s", "the queue is empty");
+		return;
+	}
+	if (t->disks[t->cur].unplugged) {
+		message(t, 1, "no Apply: %s is unplugged",
+		    base(t->disks[t->cur].name));
 		return;
 	}
 	if (t->disks[t->cur].unread[0] != '\0') {
@@ -2704,7 +3038,7 @@ dt_tui_stop(void)
  * Returns when the user quits.
  */
 int
-dt_tui(struct dt_disk *disks, int ndisks)
+dt_tui(struct dt_disk *disks, int ndisks, int watch)
 {
 	struct tui t;
 	int ch, i, *sel;
@@ -2729,6 +3063,7 @@ dt_tui(struct dt_disk *disks, int ndisks)
 		t.pv[i] = t.disks[i];
 	}
 	disk_names(t.known, sizeof(t.known));
+	t.watch = watch;
 	if (has_colors() && getenv("NO_COLOR") == NULL) {
 		t.colours = 1;
 		start_color();
@@ -2741,9 +3076,17 @@ dt_tui(struct dt_disk *disks, int ndisks)
 	}
 	load_rows(&t);
 	for (;;) {
+		if (t.watch != -1)
+			watch_poll(&t);
 		draw(&t);
 		sel = &t.sel[t.cur];
+		/* With the watcher, a look at its pipe four times a second. */
+		if (t.watch != -1)
+			timeout(250);
 		ch = getch();
+		timeout(-1);
+		if (ch == ERR)
+			continue;
 		if (COLS < MINCOLS || LINES < MINLINES) {
 			if (ch == 'q')
 				break;

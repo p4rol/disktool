@@ -70,6 +70,9 @@ The keys:
 | `w` | Save the queue in a FILE. |
 | `?`, `q` | Help, quit. |
 
+A disk that you plug in gets its own tab, and a box tells you what disk it
+is. Nothing is written to it.
+
 ### Pictures of the screen
 
 The disks in these pictures are disk images. A disk of 2G with GPT: an

@@ -38,7 +38,8 @@ disktool is C99, for OpenBSD only, with base curses. `-Werror` is on.
 | `src/move.c` | Moves and copies with a journal; resume. |
 | `src/view.c` | The notes, the rows and the info of a disk, for show and the screen. |
 | `src/show.c` | `disktool show`. |
-| `src/tui.c` | The screen: rows, keys, forms, the queue, Apply. |
+| `src/tui.c` | The screen: rows, keys, forms, the queue, Apply; tabs for disks that you plug in or unplug. |
+| `src/watch.c` | The child that looks at `hw.disknames` every 2 seconds, and the parse of that list. |
 | `src/util.c` | Sizes, CRC32, GUIDs, names of types. |
 
 The model is plain data. `ops.c` and `view.c` do no I/O, so the unit
@@ -173,6 +174,7 @@ spare disk of the VM that they name; never the disk of `/`.
 | `tests/root/test_relabel.sh` | Relabel of FAT16, FAT32 and ext2 with files; restore; refusals. |
 | `tests/root/test_duid.sh` | A new DUID: disklabel, `hw.disknames` and fstab; restore; refusals. |
 | `tests/root/test_mount.sh` | Mount and unmount from the screen, in tmux(1): busy, read-only, swap. |
+| `tests/root/test_hotplug.sh` | Disks plugged in and unplugged under the screen, in tmux(1): new tabs, unplugged queues, the same disk and a different disk back. |
 
 Each bug that is fixed gets a test that fails without the fix.
 

@@ -148,10 +148,15 @@ next_chunk(void)
  * starts before its pledge flushes the write caches, on a byte from a
  * socket: the index of a disk that Apply may write to, or FLUSH_JOURNAL
  * for the disk of the journal (fsync(2) does not flush the write cache of
- * a disk). The child opens these disks first, then sees no file, and does
- * nothing else; it stops when disktool closes the socket or stops.
+ * a disk). The child opens these disks first, then sees only /dev, and
+ * does nothing else; it stops when disktool closes the socket or stops.
+ * FLUSH_OPEN, a length and a name: it opens one more disk, one that was
+ * plugged in while the screen runs (D21), for one Apply; FLUSH_CLOSE and
+ * its index close it again, so that it can go away.
  */
 #define FLUSH_MAX	32
+#define FLUSH_CLOSE	253
+#define FLUSH_OPEN	254
 #define FLUSH_JOURNAL	255
 
 static int flusher = -1;
@@ -169,18 +174,83 @@ cache_sync(int fd)
 	return 0;
 }
 
+/* Reads len bytes from sock, or stops the child. */
 static void
-flush_loop(int sock, const int *fds, int n, int jfd)
+flush_read(int sock, void *buf, size_t len)
 {
-	unsigned char c, r;
 	ssize_t k;
-	int fd;
+
+	while ((k = read(sock, buf, len)) == -1 && errno == EINTR)
+		;
+	if (k != (ssize_t)len)
+		_exit(0);
+}
+
+/* A disk name such as sd3 or vnd0: letters, then digits. */
+static int
+disk_name_ok(const char *s)
+{
+	size_t i = 0;
+
+	while (s[i] >= 'a' && s[i] <= 'z')
+		i++;
+	if (i == 0 || s[i] < '0' || s[i] > '9')
+		return 0;
+	while (s[i] >= '0' && s[i] <= '9')
+		i++;
+	return s[i] == '\0';
+}
+
+static void
+flush_loop(int sock, int *fds, int n, int jfd)
+{
+	unsigned char c, r, len, reply[2];
+	char name[64];
+	ssize_t k;
+	int fd, j;
 
 	for (;;) {
 		if ((k = read(sock, &c, 1)) == -1 && errno == EINTR)
 			continue;
 		if (k != 1)
 			_exit(0);
+		if (c == FLUSH_OPEN) {
+			flush_read(sock, &len, 1);
+			if (len >= sizeof(name))
+				_exit(0);
+			flush_read(sock, name, len);
+			name[len] = '\0';
+			for (j = 0; j < n && fds[j] != -1; j++)
+				;
+			r = 0;
+			if (j >= FLUSH_MAX || !disk_name_ok(name))
+				r = EINVAL;
+			else if ((fd = opendev(name, O_RDWR, OPENDEV_PART,
+			    NULL)) == -1)
+				r = errno > 0 && errno < 255 ?
+				    (unsigned char)errno : EIO;
+			else {
+				fds[j] = fd;
+				if (j == n)
+					n++;
+			}
+			reply[0] = r;
+			reply[1] = (unsigned char)j;
+			if (write(sock, reply, 2) != 2)
+				_exit(0);
+			continue;
+		}
+		if (c == FLUSH_CLOSE) {
+			flush_read(sock, &len, 1);
+			if (len < n && fds[len] != -1) {
+				close(fds[len]);
+				fds[len] = -1;
+			}
+			r = 0;
+			if (write(sock, &r, 1) != 1)
+				_exit(0);
+			continue;
+		}
 		fd = c == FLUSH_JOURNAL ? jfd : c < n ? fds[c] : -1;
 		r = 0;
 		if (fd == -1)
@@ -251,7 +321,7 @@ dt_flusher_start(const char *const *disks, int n, const char *journal, char *err
 		if (journal != NULL && journal_disk(journal, jdisk,
 		    sizeof(jdisk)) == 0)
 			jfd = opendev(jdisk, O_RDWR, OPENDEV_PART, NULL);
-		if (unveil("/", "") == -1 || unveil(NULL, NULL) == -1)
+		if (unveil("/dev", "rw") == -1 || unveil(NULL, NULL) == -1)
 			_exit(1);
 		flush_loop(sv[1], fds, n, jfd);
 		_exit(0);
@@ -266,6 +336,67 @@ dt_flusher_start(const char *const *disks, int n, const char *journal, char *err
 	for (i = 0; i < n; i++)
 		dt_strlcpy(flush_name[i], disks[i], sizeof(flush_name[i]));
 	return 0;
+}
+
+/*
+ * A disk that came while the screen runs: the flusher opens it too, for
+ * an Apply, so that Apply can flush its write cache. Returns 1 when it
+ * opened it, 0 when it has it already or there is no flusher (only
+ * images), -1 on an error.
+ */
+int
+dt_flusher_add(const char *name, char *err, size_t esize)
+{
+	unsigned char msg[2 + 64], r[2];
+	size_t len = strlen(name);
+	ssize_t k;
+	int i;
+
+	if (flusher == -1)
+		return 0;
+	for (i = 0; i < flush_n; i++)
+		if (strcmp(flush_name[i], name) == 0)
+			return 0;
+	if (len >= 64)
+		return fail(err, esize, "%s: not a disk name", name);
+	msg[0] = FLUSH_OPEN;
+	msg[1] = (unsigned char)len;
+	memcpy(msg + 2, name, len);
+	if (send(flusher, msg, len + 2, MSG_NOSIGNAL) != (ssize_t)(len + 2))
+		return fail(err, esize, "%s: the flusher is gone", name);
+	while ((k = recv(flusher, r, 2, MSG_WAITALL)) == -1 && errno == EINTR)
+		;
+	if (k != 2)
+		return fail(err, esize, "%s: the flusher is gone", name);
+	if (r[0] != 0)
+		return fail(err, esize, "%s: the flusher cannot open it: %s",
+		    name, strerror(r[0]));
+	dt_strlcpy(flush_name[r[1]], name, sizeof(flush_name[0]));
+	if (r[1] >= flush_n)
+		flush_n = r[1] + 1;
+	return 1;
+}
+
+/* The flusher closes the disk that dt_flusher_add() opened. */
+void
+dt_flusher_drop(const char *name)
+{
+	unsigned char msg[2], r;
+	int i;
+
+	if (flusher == -1)
+		return;
+	for (i = 0; i < flush_n; i++)
+		if (strcmp(flush_name[i], name) == 0)
+			break;
+	if (i == flush_n)
+		return;
+	msg[0] = FLUSH_CLOSE;
+	msg[1] = (unsigned char)i;
+	if (send(flusher, msg, 2, MSG_NOSIGNAL) == 2)
+		while (recv(flusher, &r, 1, 0) == -1 && errno == EINTR)
+			;
+	flush_name[i][0] = '\0';
 }
 
 /* Asks the flusher to flush disk index i; errno is set on an error. */

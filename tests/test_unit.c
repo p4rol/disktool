@@ -1418,6 +1418,44 @@ test_duid(void)
 }
 
 /* Mount and unmount now (Phase 10, D16): what the screen refuses. */
+/* watch.c: the lists of hw.disknames, and the watcher's pipe (D23). */
+static void
+test_watch(void)
+{
+	struct dt_dname l[8];
+	char out[128];
+	int fd[2], n;
+
+	n = dt_dnames_parse("sd0:3a7c19e0b5d24f68,sd1:,cd0:,rd0:,fd0:,"
+	    "vnd0:0123456789abcdef\n", l, 8);
+	CHECK(n == 3);
+	CHECK(strcmp(l[0].name, "sd0") == 0 &&
+	    strcmp(l[0].duid, "3a7c19e0b5d24f68") == 0);
+	CHECK(strcmp(l[1].name, "sd1") == 0 && l[1].duid[0] == '\0');
+	CHECK(strcmp(l[2].name, "vnd0") == 0);
+	CHECK(dt_dnames_find(l, n, "vnd0") == 2);
+	CHECK(dt_dnames_find(l, n, "sd2") == -1);
+	CHECK(dt_dnames_find(l, n, "cd0") == -1);
+	CHECK(dt_dnames_parse("", l, 8) == 0);
+	CHECK(dt_dnames_parse("sd0:,sd1:,sd2:", l, 2) == 2);
+
+	/* Two lists and half a third: the last whole one, then the rest */
+	CHECK(pipe(fd) == 0);
+	CHECK(fcntl(fd[0], F_SETFL, O_NONBLOCK) == 0);
+	CHECK(dt_watch_read(fd[0], out, sizeof(out)) == 0);
+	CHECK(write(fd[1], "sd0:,sd1:\nsd0:,sd1:,sd2:\nsd0:", 29) == 29);
+	CHECK(dt_watch_read(fd[0], out, sizeof(out)) == 1);
+	CHECK(strcmp(out, "sd0:,sd1:,sd2:") == 0);
+	CHECK(dt_watch_read(fd[0], out, sizeof(out)) == 0);
+	CHECK(write(fd[1], ",sd3:\n", 6) == 6);
+	CHECK(dt_watch_read(fd[0], out, sizeof(out)) == 1);
+	CHECK(strcmp(out, "sd0:,sd3:") == 0);
+	/* The watcher is gone */
+	close(fd[1]);
+	CHECK(dt_watch_read(fd[0], out, sizeof(out)) == -1);
+	close(fd[0]);
+}
+
 static void
 test_now(void)
 {
@@ -2791,6 +2829,7 @@ main(int argc, char *argv[])
 	test_relabel();
 	test_duid();
 	test_now();
+	test_watch();
 	test_check_again();
 	test_free_under_c();
 	test_resize_part();

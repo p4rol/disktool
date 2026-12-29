@@ -228,9 +228,6 @@ When an operation no longer fits,
 asks first, then takes it out of the queue with the operations after it.
 A disk that cannot be read stays on the screen as it was, and Apply refuses
 its queue.
-A new disk shows only when you start
-.Nm
-again.
 .It ctrl-l
 Draw the screen again.
 .It ?
@@ -240,6 +237,26 @@ Quit.
 .Nm
 asks first when a queue is not empty.
 .El
+.Pp
+When
+.Nm
+starts with no disk named and no
+.Fl f ,
+it looks at the list of disks every 2 seconds.
+A disk that you plug in, or a softraid volume that is attached, gets its
+own tab.
+That tab is selected, and a box tells you what disk it is.
+Nothing is written to the new disk.
+When you unplug a disk with an empty queue, its tab closes.
+When its queue is not empty, the tab stays, marked unplugged, and Apply
+refuses that queue.
+When the same disk comes back, by its DUID, the queue is checked again on
+it.
+When a different disk comes back under that name,
+.Nm
+asks if the old queue goes.
+If you say no, the old queue stays, and the new disk shows when you undo
+that queue.
 .Pp
 A form asks for the values of an operation.
 Up and down choose the field, left and right change a choice, enter puts the
