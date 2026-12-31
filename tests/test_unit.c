@@ -2288,7 +2288,123 @@ test_move_part(void)
 	free(d);
 }
 
-/* Moves of entries: a letter follows; no OpenBSD partition (D6). */
+/*
+ * A move of the OpenBSD entry (Phase 14, D32): its disklabel and own
+ * letters follow; c and the letters of other entries stay; nothing of the
+ * disk in use.
+ */
+static struct dt_disk *
+obsd_disk(void)
+{
+	struct dt_disk *d = new_disk(100000, 20000, 70000);
+
+	set_outer(d, 0, 0, 0x0c, 2048, 10000);
+	d->outerfs[0].kind = DT_FS_FAT32;
+	set_outer(d, 1, 3, 0xa6, 20000, 50000);
+	d->labelsect = 20001;
+	add_part(d, 'a', 20064, 10000, FS_BSDFFS)->fs.kind = DT_FS_FFS2;
+	add_part(d, 'd', 30064, 5000, FS_EXT2FS)->fs.kind = DT_FS_EXT2;
+	add_part(d, 'i', 2048, 10000, FS_MSDOS)->fs.kind = DT_FS_FAT32;
+	d->biosboot = 1;
+	dt_disk_check(d);
+	return d;
+}
+
+static void
+test_move_openbsd(void)
+{
+	struct dt_disk *d = obsd_disk(), *before;
+	struct dt_op op;
+	char err[256], steps[20][DT_INFOLEN];
+	int k, n, found;
+
+	if ((before = malloc(sizeof(*before))) == NULL)
+		abort();
+	*before = *d;
+	CHECK(d->part['i' - 'a'].origin == DT_FROM_OUTER &&
+	    d->part['a' - 'a'].origin == DT_OWN);
+	CHECK(dt_op_parse("move mbr3 at=40000", &op, err, sizeof(err)) == 1 &&
+	    dt_op_apply(d, &op, err, sizeof(err)) == 0);
+	CHECK(op.area == 1 && op.bootagain == 1 && op.was_off == 20000 &&
+	    op.off == 40000 && op.len == 35064 - 20000);
+	CHECK(d->outer[1].start == 40000 && d->outer[1].size == 50000 &&
+	    d->bstart == 40000 && d->bend == 90000 && d->labelsect == 40001);
+	CHECK(d->part['a' - 'a'].off == 40064 && d->part['d' - 'a'].off ==
+	    50064 && d->part['i' - 'a'].off == 2048 &&
+	    d->part['c' - 'a'].off == 0 && d->part['c' - 'a'].size == 100000);
+	CHECK((d->part['a' - 'a'].plan & DT_PLAN_MOVE) &&
+	    !(d->part['i' - 'a'].plan & DT_PLAN_MOVE));
+	dt_disk_check(d);
+	CHECK(d->part['a' - 'a'].origin == DT_OWN && d->part['a' - 'a'].issues ==
+	    0 && d->part['i' - 'a'].origin == DT_FROM_OUTER);
+	n = dt_op_steps(before, d, &op, steps, 20);
+	for (k = found = 0; k < n; k++) {
+		if (strstr(steps[k], "before the move") != NULL ||
+		    strstr(steps[k], "after the move") != NULL)
+			found++;
+		if (strstr(steps[k], "waits in the journal") != NULL)
+			found += 10;
+	}
+	CHECK(found == 4);
+	CHECK(n > 4 && strstr(steps[2], "OpenBSD partition (its disklabel and "
+	    "a and d, 7.4M): sectors 20000 to 35063 to sectors 40000 to "
+	    "55063") != NULL);
+	CHECK(strstr(steps[n - 4], "installboot -v -r FOLDER") != NULL &&
+	    strstr(steps[n - 3], "journal: removed") != NULL);
+
+	/* Back down: the data for the old label sector waits. */
+	*before = *d;
+	CHECK(dt_op_parse("move mbr3 at=30000", &op, err, sizeof(err)) == 1 &&
+	    dt_op_apply(d, &op, err, sizeof(err)) == 0);
+	CHECK(d->labelsect == 30001 && d->part['a' - 'a'].off == 30064);
+	n = dt_op_steps(before, d, &op, steps, 20);
+	for (k = found = 0; k < n; k++)
+		if (strstr(steps[k], "the data for sector 40001 waits") != NULL ||
+		    strstr(steps[k], "sector 40001: its data") != NULL)
+			found++;
+	CHECK(found == 2);
+	free(d);
+
+	/* No biosboot: no installboot, and it says so. */
+	d = obsd_disk();
+	d->biosboot = 0;
+	*before = *d;
+	CHECK(dt_op_parse("move mbr3 at=40000", &op, err, sizeof(err)) == 1 &&
+	    dt_op_apply(d, &op, err, sizeof(err)) == 0 && !op.bootagain);
+	n = dt_op_steps(before, d, &op, steps, 20);
+	CHECK(strstr(steps[n - 4], "holds no biosboot") != NULL);
+	free(d);
+
+	/* Refusals. */
+	d = obsd_disk();
+	d->part['i' - 'a'].use = DT_USE_MOUNTED;
+	CHECK(try_op(d, "move mbr3 at=40000", err, sizeof(err)) == -1 &&
+	    strstr(err, "i is mounted: nothing of the disk") != NULL);
+	d->part['i' - 'a'].use = 0;
+	d->part['c' - 'a'].fs.kind = DT_FS_FFS2;
+	CHECK(try_op(d, "move mbr3 at=40000", err, sizeof(err)) == -1 &&
+	    strstr(err, "c holds a ffs2 filesystem") != NULL);
+	d->part['c' - 'a'].fs.kind = DT_FS_NONE;
+	add_part(d, 'e', 80000, 1000, FS_BSDFFS);
+	dt_disk_check(d);
+	CHECK(try_op(d, "move mbr3 at=40000", err, sizeof(err)) == -1 &&
+	    strstr(err, "e is stale") != NULL);
+	d->part['e' - 'a'].letter = 0;
+	dt_disk_check(d);
+	CHECK(try_op(d, "move mbr3 at=10000", err, sizeof(err)) == -1 &&
+	    strstr(err, "would lie on MBR entry 0") != NULL);
+	d->newlabel = 1;
+	CHECK(try_op(d, "move mbr3 at=40000", err, sizeof(err)) == -1 &&
+	    strstr(err, "new in this queue") != NULL);
+	d->newlabel = 0;
+	d->labelsect = 1;
+	CHECK(try_op(d, "move mbr3 at=40000", err, sizeof(err)) == -1 &&
+	    strstr(err, "holds no disklabel") != NULL);
+	free(d);
+	free(before);
+}
+
+/* Moves of entries: a letter follows. */
 static void
 test_move_outer(void)
 {
@@ -2313,7 +2429,7 @@ test_move_outer(void)
 	CHECK(try_op(d, "move i at=1000", err, sizeof(err)) == -1 &&
 	    strstr(err, "move that entry") != NULL);
 	CHECK(try_op(d, "move gpt1 at=30000", err, sizeof(err)) == -1 &&
-	    strstr(err, "OpenBSD partition") != NULL);
+	    strstr(err, "does not fit at sector 30000") != NULL);
 	CHECK(try_op(d, "move gpt0 at=4000", err, sizeof(err)) == -1 &&
 	    strstr(err, "would lie on GPT entry 2") != NULL);
 	CHECK(try_op(d, "move gpt0 at=10", err, sizeof(err)) == -1 &&
@@ -2602,6 +2718,7 @@ test_journal(void)
 	j.chunk = 2048;
 	j.buffered = 1;
 	j.keep = UINT64_MAX;
+	j.area = UINT64_MAX;
 	CHECK(dt_journal_read(j.path, &r, 0, err, sizeof(err)) == 0);
 	CHECK(dt_journal_start(&j, err, sizeof(err)) == 0);
 	r = j;
@@ -2709,6 +2826,8 @@ crash_journal(struct crash *c, struct dt_journal *j, uint64_t dst,
 	j->chunk = CHUNK;
 	j->buffered = shift < CHUNK && shift < LEN;
 	j->keep = keep ? KEEP : UINT64_MAX;
+	/* keep 2: a move of the OpenBSD partition, its label in KEEP. */
+	j->area = keep == 2 ? SRC : UINT64_MAX;
 }
 
 /* Runs the move (back 0) or the put-back (back 1) in a child, stopped. */
@@ -2767,11 +2886,16 @@ crash_end(struct crash *c, uint64_t dst, int keep, int back)
 	if (crash_src(c, &s) == -1)
 		return -1;
 	rc = dt_journal_read(path, &j, 1, err, sizeof(err));
+	if (rc == 1 && (keep == 2) != (j.area == SRC))
+		rc = -1;
 	if (rc == 1)
 		rc = back ? dt_move_back(&s, &j, err, sizeof(err)) :
 		    dt_move_copy(&s, &j, err, sizeof(err));
 	else
 		rc = -1;
+	/* The tables would be written here; then the kept sector. */
+	if (rc == 0 && !back)
+		rc = dt_move_saved(&s, &j, err, sizeof(err));
 	if (rc == 0)
 		rc = dt_journal_remove(&j, err, sizeof(err));
 	else if (j.fd != -1)
@@ -2783,9 +2907,29 @@ crash_end(struct crash *c, uint64_t dst, int keep, int back)
 	    read(fd, c->got, sizeof(c->got)) != (ssize_t)sizeof(c->got))
 		abort();
 	close(fd);
-	/* The label sector never changes. */
-	if (keep && memcmp(c->got + KEEP * 512, c->want + KEEP * 512, 512) != 0)
+	/* The label sector never changes; that of keep 2 only by back. */
+	if ((keep == 1 || (keep == 2 && back)) &&
+	    memcmp(c->got + KEEP * 512, c->want + KEEP * 512, 512) != 0)
 		return -2;
+	/* keep 2: all of it moves, the label too, and KEEP gets its data. */
+	if (keep == 2 && back) {
+		for (i = 0; i < LEN; i++)
+			if (memcmp(c->got + (SRC + i) * 512, c->want +
+			    (SRC + i) * 512, 512) != 0)
+				return -7;
+	} else if (keep == 2) {
+		for (i = 0; i < LEN; i++)
+			if (memcmp(c->got + (dst + i) * 512, c->want +
+			    (SRC + i) * 512, 512) != 0)
+				return -8;
+	}
+	if (keep == 2) {
+		a = SRC < dst ? SRC : dst;
+		b = (SRC > dst ? SRC : dst) + LEN;
+		return memcmp(c->got, c->want, a * 512) == 0 &&
+		    memcmp(c->got + b * 512, c->want + b * 512, (NSECT - b) *
+		    512) == 0 ? 0 : -6;
+	}
 	/*
 	 * Back: the data at src. The sector whose new place is the label
 	 * sector was not copied (the first 8K of an FFS): it can differ.
@@ -2849,7 +2993,7 @@ test_crash(void)
 		abort();
 	snprintf(c->img, sizeof(c->img), "%s/a.img", c->dir);
 	for (si = 0; si < (int)(sizeof(shifts) / sizeof(shifts[0])); si++)
-	for (keep = 0; keep < 2; keep++)
+	for (keep = 0; keep < 3; keep++)
 	for (pi = 0; points[pi] != '\0'; pi++)
 	for (k = 0; k < (int)n; k++)
 	for (back = 0; back < 2; back++)
@@ -3147,6 +3291,7 @@ main(int argc, char *argv[])
 	test_grown();
 	test_move_part();
 	test_move_outer();
+	test_move_openbsd();
 	test_copy();
 	test_journal();
 	test_crash();

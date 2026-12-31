@@ -2636,6 +2636,48 @@ So the design:
   biosboot. Then the move runs installboot again, with the disk's own
   /boot. With no /boot on a, it says that the disk does not boot.
 
+**Phase 14 as built, 2027-01-01.**
+
+- `move mbrN at=` or `move gptN at=` on the OpenBSD entry, and `v` on its
+  row (the form says that the disklabel and letters move with it). The
+  rule of D6 is gone.
+- The checks (D32): a disklabel in sector 1 of the entry, not new in the
+  queue; nothing of the disk in use (each letter, c, and the letters of
+  other entries); no letter that is stale, outside the area, or overlaps;
+  no filesystem with a problem; c with no filesystem (its data would not
+  move). The entry must fit at the new place, as any entry.
+- What moves: from the start of the entry to the end of the last own
+  letter. The tables: the entry, the bounds of the area, the label sector
+  and each own letter by the same number of sectors; c and the letters of
+  other entries stay.
+- The journal head has `area` (the old start of the area) and `boot`. The
+  data for the old label sector waits in the journal (bytes 5120 to 5631
+  hold its head) and goes there after the tables (dt_move_saved). A
+  put-back reads it from there, as the old label sector was never
+  written.
+- Resume knows a third place: the entry shows the new place and the
+  disklabel the old one (a stop between the two writes). Then finish
+  writes the disklabel; back refuses ("can only be finished"). The test
+  build stops there at `o`.
+- After the tables: `installboot -v -r FOLDER DISK /usr/mdec/biosboot
+  FOLDER/boot` when the entry held biosboot, before the journal goes, so
+  that resume finish runs it again after a stop; then a check of each
+  letter. With no /boot on a, it says so and writes nothing. With no
+  biosboot, the steps say that a boot by UEFI needs nothing more.
+- On an image, write_label took a default label when the label sector
+  changed; it now takes the label that is there, as for a disk.
+- Tests: unit test_move_openbsd (the shift, the steps, the refusals) and
+  test_crash with a third kind (the label copied, the data for its old
+  sector through the journal: 2604 stopped moves); FILE move-openbsd
+  (biosboot: installboot), move-openbsd-down (the data waits),
+  move-openbsd-up, move-openbsd-gpt, refuse-move-openbsd; images
+  obsd-boot and obsd-raw; real moves up and down on copies of obsd-raw in
+  test_ops; test_tui section 19; root test test_area.sh (16 fixed tests
+  and RUNS random stopped moves).
+- Left for gate G6: the boot test of Phase 7 (a VM starts from the disk
+  after the move), by MBR and by UEFI, and the power cut that the user
+  watches.
+
 #### Gate G6
 
 As G2: the user watches a power cut in the middle of a move of the

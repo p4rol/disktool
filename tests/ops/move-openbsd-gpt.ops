@@ -1,0 +1,5 @@
+# image: gpt-efi
+# The OpenBSD entry of a GPT gets smaller, then moves up: its letters
+# follow, and i, the letter of the EFI system partition, stays.
+resize gpt1 size=600000
+move gpt1 at=200000

@@ -663,7 +663,8 @@ static const char *help_text[] = {
 	    "with no entries",
 	"r: resize the selected partition (its start stays); on the disk "
 	    "row: use the space at the end of a disk that has grown",
-	"v: move the selected partition, with its data (its size stays)",
+	"v: move the selected partition, with its data (its size stays); "
+	    "the OpenBSD partition moves with its disklabel and letters",
 	"y: copy the selected partition, with its data, to free space of "
 	    "this disk or of another one",
 	"f: format: a new filesystem",
@@ -2019,10 +2020,19 @@ act_move(struct tui *t)
 	dt_human(r->size * d->secsize, hs, sizeof(hs));
 	dt_human((r->start - lo) * d->secsize, hb, sizeof(hb));
 	dt_human((hi - r->start - r->size) * d->secsize, ha, sizeof(ha));
-	snprintf(about, sizeof(about), "%s (%s) starts at sector %llu, with %s "
-	    "free before it and %s after it. The data moves with it. New "
-	    "start: a sector, +SIZE or -SIZE (such as -64M), start or end.",
-	    name, hs, (unsigned long long)r->start, hb, ha);
+	if (r->kind == DT_ROW_OUTER && d->outer[r->index].openbsd)
+		snprintf(about, sizeof(about), "%s, the OpenBSD partition (%s), "
+		    "starts at sector %llu, with %s free before it and %s after "
+		    "it. Its disklabel and letters move with it, with their "
+		    "data. New start: a sector, +SIZE or -SIZE (such as -64M), "
+		    "start or end.", name, hs, (unsigned long long)r->start, hb,
+		    ha);
+	else
+		snprintf(about, sizeof(about), "%s (%s) starts at sector %llu, "
+		    "with %s free before it and %s after it. The data moves with "
+		    "it. New start: a sector, +SIZE or -SIZE (such as -64M), "
+		    "start or end.", name, hs, (unsigned long long)r->start, hb,
+		    ha);
 	field_text(&f[0], "new start", "");
 	for (;;) {
 		if (!form(t, "move", about, f, 1, err[0] ? err : NULL))

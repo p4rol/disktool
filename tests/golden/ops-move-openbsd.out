@@ -1,0 +1,33 @@
+obsd-boot.img: 1 operation from move-openbsd.ops; nothing is written
+Before it writes, Apply saves the tables of obsd-boot.img in /var/backups/disktool/.
+
+1. move mbr3 at=262144
+   fsck_ffs -f -n obsd-boot.img:a (before the move)
+   fsck_ext2fs -f -n obsd-boot.img:d (before the move)
+   move the data of the OpenBSD partition (its disklabel and a, b and d, 96.0M): sectors 131072 to 327679 to sectors 262144 to 458751, in pieces of 1.0M from its end
+   journal: obsd-boot.img.disktool/move.journal, after each piece
+   MBR: entry 3: sectors 262144 to 786431 (they were 131072 to 655359), after the last piece
+   disklabel: in sector 262145, with the same duid: the OpenBSD area 262144 to 786432, and a, b and d 131072 sectors higher
+   installboot -v -r FOLDER obsd-boot.img /usr/mdec/biosboot FOLDER/boot: biosboot holds the place of /boot on a, which moved; the /boot of the disk stays
+   journal: removed
+   fsck_ffs -f -n obsd-boot.img:a (after the move)
+   fsck_ext2fs -f -n obsd-boot.img:d (after the move)
+
+The disk after the queue:
+
+obsd-boot.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 3333333333333333
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                262144       524288   256.0M         queued: new start; holds the disklabel
+  free                                1       262143   128.0M
+  free                           786432       262144   128.0M
+
+  disklabel in sector 262145: OpenBSD area 262144 to 786432 (256.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        262144        65536    32.0M  ffs2     324.0K    31.6M               queued: new start
+  b    swap          327680        65536    32.0M                                         queued: new start
+  c    unused             0      1048576   512.0M
+  d    ext2fs        393216        65536    32.0M  ext2       1.0M    31.0M               queued: new start; label "testext"
+  free               458752       327680   160.0M
+exit 0

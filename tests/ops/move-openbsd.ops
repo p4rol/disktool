@@ -1,0 +1,5 @@
+# image: obsd-boot
+# The OpenBSD partition 64M up, with its disklabel and letters (Phase
+# 14): a check of each filesystem before and after, and installboot
+# again, as sector 0 of the partition holds biosboot.
+move mbr3 at=262144

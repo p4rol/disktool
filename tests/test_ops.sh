@@ -190,6 +190,44 @@ then
 	fail=$((fail + 1))
 fi
 
+# A move of the OpenBSD partition on a copy of obsd-raw, for real (Phase
+# 14): the data of its letters (no filesystem, so no fsck) and the
+# disklabel follow, with the same DUID. Down by less than the data: the
+# data for the old label sector waits in the journal, then goes there.
+# obsd IMAGE FILE A D: Apply runs FILE; then a must start at A and d at D.
+obsd() {
+	n=$((n + 1))
+	cp "$tmp/img/obsd-raw.img" "$tmp/o.img"
+	rm -rf "$tmp/o.img.disktool"
+	dd if="$tmp/data" of="$tmp/o.img" bs=512 seek=131136 conv=notrunc \
+	    2>/dev/null
+	dd if="$tmp/data" of="$tmp/o.img" bs=512 seek=147456 count=4096 \
+	    conv=notrunc 2>/dev/null
+	echo o.img | ./disktool apply -f "$tmp/o.img" "tests/ops/$1.ops" \
+	    >"$tmp/obsd.out" 2>&1
+	if [ "$(dd if="$tmp/o.img" bs=512 skip="$2" count=4096 2>/dev/null |
+	    sha256 -q)" != "$want" ] ||
+	    [ "$(dd if="$tmp/o.img" bs=512 skip="$3" count=4096 2>/dev/null |
+	    sha256 -q)" != "$want" ] ||
+	    [ -e "$tmp/o.img.disktool/move.journal" ] ||
+	    ! ./disktool show -f "$tmp/o.img" | grep -q 'duid 6666666666666666' ||
+	    ! ./disktool show -f "$tmp/o.img" | grep -Eq "^  a +4\.2BSD +$2 " ||
+	    ! ./disktool show -f "$tmp/o.img" | grep -Eq "^  d +4\.2BSD +$3 "
+	then
+		echo "FAIL move of the OpenBSD partition: $1:" >&2
+		cat "$tmp/obsd.out" >&2
+		./disktool show -f "$tmp/o.img" >&2
+		fail=$((fail + 1))
+	fi
+}
+obsd move-openbsd-up 262208 278528
+obsd move-openbsd-down 127040 143360
+grep -q 'sector 131073: its data, from the journal' "$tmp/obsd.out" || {
+	echo "FAIL move of the OpenBSD partition: no data from the journal" >&2
+	cat "$tmp/obsd.out" >&2
+	fail=$((fail + 1))
+}
+
 # recover on copies of the images, for real (Phase 13). rec IMAGE FILE
 # WHAT: Apply runs FILE on a copy of IMAGE, r.img; then rec.out holds what
 # it printed. WHAT names the check, for a failure.
@@ -248,7 +286,7 @@ fi
 
 if [ "$gold" -eq 1 ]; then
 	[ "$fail" -eq 0 ] || exit 1
-	echo "test_ops: wrote $((n - 11)) golden files"
+	echo "test_ops: wrote $((n - 13)) golden files"
 	exit 0
 fi
 if [ "$fail" -ne 0 ]; then

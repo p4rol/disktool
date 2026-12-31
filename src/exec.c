@@ -124,6 +124,24 @@ dt_run_init(struct dt_run *r, const struct dt_disk *d)
 #endif
 }
 
+/*
+ * A move of the OpenBSD entry: a check of each letter that holds a
+ * filesystem, and installboot when the disk boots by MBR.
+ */
+static int
+area_tools(const struct dt_disk *after, const struct dt_op *op)
+{
+	int k;
+
+	if (op->bootagain)
+		return 1;
+	for (k = 0; k < after->npart; k++)
+		if (dt_own_letter(&after->part[k]) &&
+		    dt_checked_fs(after->part[k].fs.kind))
+			return 1;
+	return 0;
+}
+
 /* What op does beyond the tables: a new filesystem, a check, fstab. */
 static int
 needs_tools(const struct dt_disk *after, const struct dt_op *op)
@@ -145,6 +163,9 @@ needs_tools(const struct dt_disk *after, const struct dt_op *op)
 	case DT_OP_RESIZE:
 		return op->was_fs != DT_FS_NONE;
 	case DT_OP_MOVE:
+		if (op->area)
+			return area_tools(after, op);
+		return dt_checked_fs(op->was_fs);
 	case DT_OP_COPY:
 		return dt_checked_fs(op->was_fs);
 	case DT_OP_CREATE:
@@ -300,6 +321,13 @@ boot_files(const struct dt_disk *d, const struct dt_op *op, char *err,
 	    "/usr/mdec/BOOTIA32.EFI", NULL };
 	const char **f;
 
+	if (op->kind == DT_OP_MOVE && op->bootagain) {
+		for (f = mbr; f < mbr + 2; f++)
+			if (access(*f, f == mbr ? X_OK : R_OK) == -1)
+				return fail(err, esize, "%s: %s: %s", op->text,
+				    *f, strerror(errno));
+		return 0;
+	}
 	if (op->kind != DT_OP_INSTALLBOOT)
 		return 0;
 	for (f = d->table == DT_TAB_GPT ? efi : mbr; *f != NULL; f++)
@@ -1088,7 +1116,9 @@ write_label(const struct dt_src *s, const struct dt_disk *now,
 		if (dt_getlabel(s, &l) == -1)
 			return fail(err, esize, "%s: DIOCGDINFO: %s", s->name,
 			    strerror(errno));
-	} else if (now->haslabel && now->labelsect == next->labelsect) {
+	} else if (now->haslabel && (now->labelsect == next->labelsect ||
+	    !next->newlabel)) {
+		/* The label that is there: also when it moves (Phase 14). */
 		if ((buf = malloc(s->secsize)) == NULL)
 			return fail(err, esize, "%s", "out of memory");
 		rc = dt_read(s, now->labelsect, 1, buf) == 0 &&
@@ -2314,21 +2344,37 @@ auto_after(const struct dt_src *s, const struct dt_disk *d,
  * of a, which is mounted for it on a new folder in /tmp; the stage files
  * are named, or installboot would look for them under that folder.
  */
+static int	mbr_boot(const struct dt_disk *, int, char *, size_t);
+
 static int
 boot_after(const struct dt_disk *d, const struct dt_op *op, char *err,
     size_t esize)
 {
-	char dir[PATH_MAX], dev[64], why[256];
-	char *ib[] = { INSTALLBOOT, "-v", NULL, NULL, NULL, NULL, NULL, NULL };
-	char *mnt[] = { "/sbin/mount", "-t", "ffs", dev, dir, NULL };
-	char *umnt[] = { "/sbin/umount", dir, NULL };
-	int rc;
+	char *ib[] = { INSTALLBOOT, "-v", NULL, NULL };
 
 	(void)op;
 	if (d->table == DT_TAB_GPT) {
 		ib[2] = (char *)(uintptr_t)d->name;
 		return run(ib, err, esize);
 	}
+	return mbr_boot(d, 0, err, esize);
+}
+
+/*
+ * installboot of biosboot and /boot, with a mounted in /tmp. own: the
+ * /boot of the disk stays (a move of the OpenBSD partition); with no /boot
+ * on a, the disk did not boot by MBR, and nothing is written.
+ */
+static int
+mbr_boot(const struct dt_disk *d, int own, char *err, size_t esize)
+{
+	char dir[PATH_MAX], dev[64], why[256], boot[PATH_MAX + 8];
+	char *ib[] = { INSTALLBOOT, "-v", NULL, NULL, NULL, NULL, NULL, NULL };
+	char *mnt[] = { "/sbin/mount", "-t", "ffs", dev, dir, NULL };
+	char *umnt[] = { "/sbin/umount", dir, NULL };
+	struct stat st;
+	int rc;
+
 	dt_strlcpy(dir, "/tmp/disktool.XXXXXXXXXX", sizeof(dir));
 	if (mkdtemp(dir) == NULL)
 		return fail(err, esize, "a folder in /tmp: %s", strerror(errno));
@@ -2342,7 +2388,16 @@ boot_after(const struct dt_disk *d, const struct dt_op *op, char *err,
 	ib[4] = (char *)(uintptr_t)d->name;
 	ib[5] = "/usr/mdec/biosboot";
 	ib[6] = "/usr/mdec/boot";
-	rc = run(ib, err, esize);
+	snprintf(boot, sizeof(boot), "%s/boot", dir);
+	if (own && stat(boot, &st) == -1) {
+		printf("   no installboot: a has no /boot, so the disk did not "
+		    "boot by MBR\n");
+		rc = 0;
+	} else {
+		if (own)
+			ib[6] = boot;
+		rc = run(ib, err, esize);
+	}
 	if (run(umnt, why, sizeof(why)) == -1) {
 		if (rc == 0)
 			fail(err, esize, "%s (a is still mounted on %s)", why,
@@ -2356,6 +2411,25 @@ boot_after(const struct dt_disk *d, const struct dt_op *op, char *err,
 
 static int	read_now(const struct dt_run *, const struct dt_src *,
 		    struct dt_disk *, char *, size_t);
+
+/* A check of each letter of the OpenBSD area that holds a filesystem. */
+static int
+area_checks(const struct dt_src *s, const struct dt_disk *d, char *err,
+    size_t esize)
+{
+	const struct dt_part *p;
+	int k;
+
+	for (k = 0; k < d->npart; k++) {
+		p = &d->part[k];
+		if (dt_own_letter(p) && dt_checked_fs(p->fs.kind) &&
+		    check_fs(s, d->name, p->letter, p->off, p->size, p->fs.kind,
+		    0, err, esize) == -1)
+			return -1;
+	}
+	return 0;
+}
+
 static int	sr_after(const struct dt_run *, const struct dt_src *,
 		    const struct dt_disk *, const struct dt_op *, char *,
 		    size_t);
@@ -2370,6 +2444,9 @@ tool_steps(struct dt_run *r, const struct dt_src *s, const struct dt_disk *d,
 	uint64_t keep;
 	int letter, kind;
 
+	/* A move of the OpenBSD entry: each letter (installboot ran). */
+	if (op->kind == DT_OP_MOVE && op->area)
+		return area_checks(s, d, err, esize);
 	/* A move and a copy: the check at the new place. */
 	if (op->kind == DT_OP_MOVE || op->kind == DT_OP_COPY) {
 		if (!dt_checked_fs(op->was_fs))
@@ -2738,6 +2815,8 @@ move_data(const struct dt_run *r, const struct dt_src *s,
 	    op->entry, &letter, err, esize) == -1 || check_fs(s, now->name,
 	    letter, op->was_off, op->len, op->was_fs, 0, err, esize) == -1))
 		return -1;
+	if (op->area && area_checks(s, now, err, esize) == -1)
+		return -1;
 	memset(j, 0, sizeof(*j));
 	j->fd = -1;
 	dt_strlcpy(j->path, r->journal, sizeof(j->path));
@@ -2760,6 +2839,8 @@ move_data(const struct dt_run *r, const struct dt_src *s,
 	shift = j->dst > j->src ? j->dst - j->src : j->src - j->dst;
 	j->buffered = shift < j->chunk && shift < j->len;
 	j->keep = now->haslabel ? now->labelsect : UINT64_MAX;
+	j->area = op->area ? now->bstart : UINT64_MAX;
+	j->boot = op->bootagain;
 	/* A flush first: a disk that cannot be flushed stops it here. */
 	if (dt_sync(s, err, esize) == -1 ||
 	    journal_folder(j->path, err, esize) == -1 ||
@@ -3027,6 +3108,11 @@ dt_apply(struct dt_run *r, struct dt_disk *base, const struct dt_queue *q)
 		    r->hasmbrcode ? r->mbrcode : NULL, err, sizeof(err)) == -1 ||
 		    dt_reload(&s, err, sizeof(err)) == -1))
 			goto out;
+#ifdef DT_TEST
+		/* A move of the OpenBSD entry: the entry is new, the label not. */
+		if (moved && op.area)
+			dt_stop_here('o');
+#endif
 		if (wl && write_label(&s, now, next, err, sizeof(err)) == -1)
 			goto out;
 		if ((wo || wl) && op.kind == DT_OP_RECOVER &&
@@ -3067,6 +3153,14 @@ dt_apply(struct dt_run *r, struct dt_disk *base, const struct dt_queue *q)
 		}
 
 		/* The move is done when the tables show the new place. */
+		/*
+		 * installboot while the journal is there: after a stop,
+		 * resume finish runs it again.
+		 */
+		if (moved && op.area && (dt_move_saved(&s, &j, err,
+		    sizeof(err)) == -1 || (op.bootagain && mbr_boot(next, 1,
+		    err, sizeof(err)) == -1)))
+			goto out;
 		if (moved) {
 #ifdef DT_TEST
 			dt_stop_here('r');
@@ -3142,6 +3236,22 @@ resume_place(const struct dt_disk *d, const struct dt_journal *j,
 			    DT_FROM_OUTER && d->part[k].outer == i &&
 			    d->part[k].use != 0)
 				*in_use = 1;
+		/*
+		 * The OpenBSD entry: nothing of the disk in use. 3: the entry
+		 * shows the new place, and the disklabel the old one.
+		 */
+		if (j->area != UINT64_MAX) {
+			for (k = 0; k < d->npart; k++)
+				if (d->part[k].letter != 0 && d->part[k].use != 0)
+					*in_use = 1;
+			if (off == j->src)
+				return 1;
+			if (off != j->dst || !d->haslabel)
+				return 0;
+			if (d->bstart == j->area)
+				return 3;
+			return d->bstart == j->area - j->src + j->dst ? 2 : 0;
+		}
 	}
 	if (size != j->len)
 		return 0;
@@ -3230,6 +3340,14 @@ dt_resume(struct dt_run *r, struct dt_disk *d, int back)
 		    (unsigned long long)j.dst, (unsigned long long)j.len);
 		goto out;
 	}
+	if (place == 3 && (back || j.state != DT_J_TABLES)) {
+		snprintf(err, sizeof(err), "%s", back ? "the table shows the "
+		    "new place, and the disklabel the old one: the move can "
+		    "only be finished" : "the table shows the new place, but "
+		    "the journal says that not all pieces are there: disktool "
+		    "stops");
+		goto out;
+	}
 	if (place == 2 && (back || j.state != DT_J_TABLES)) {
 		snprintf(err, sizeof(err), "%s", back ? "the tables show the new "
 		    "place: the move is done; finish only removes the journal" :
@@ -3247,7 +3365,7 @@ dt_resume(struct dt_run *r, struct dt_disk *d, int back)
 		at = j.src;
 	} else {
 		printf("\nFinish \"%s\"\n", j.op);
-		if (place == 1) {
+		if (place == 1 || place == 3) {
 			if (dt_move_copy(&s, &j, err, sizeof(err)) == -1)
 				goto out;
 			if (j.state != DT_J_TABLES && dt_journal_state(&j,
@@ -3258,8 +3376,10 @@ dt_resume(struct dt_run *r, struct dt_disk *d, int back)
 			    "new place\n", (unsigned long long)
 			    dt_journal_chunks(&j));
 			*next = *now;
-			if (dt_move_tables(next, j.letter, j.entry, j.dst, why,
-			    sizeof(why)) == -1) {
+			if (place == 3)
+				dt_move_area(next, j.src, j.dst);
+			else if (dt_move_tables(next, j.letter, j.entry, j.dst,
+			    why, sizeof(why)) == -1) {
 				snprintf(err, sizeof(err), "%s", why);
 				goto out;
 			}
@@ -3287,12 +3407,21 @@ dt_resume(struct dt_run *r, struct dt_disk *d, int back)
 			printf("   read back: the tables are as written\n");
 		} else
 			printf("   the tables show the new place already\n");
+		if (dt_move_saved(&s, &j, err, sizeof(err)) == -1)
+			goto out;
+		if (j.area != UINT64_MAX && j.boot && !now->image &&
+		    mbr_boot(now, 1, err, sizeof(err)) == -1)
+			goto out;
 		at = j.dst;
 	}
 	if (dt_journal_remove(&j, err, sizeof(err)) == -1)
 		goto out;
 	printf("   journal: removed\n");
-	if (dt_checked_fs(j.fs)) {
+	if (j.area != UINT64_MAX) {
+		if (read_now(r, &s, now, err, sizeof(err)) == -1 ||
+		    area_checks(&s, now, err, sizeof(err)) == -1)
+			goto out;
+	} else if (dt_checked_fs(j.fs)) {
 		if (read_now(r, &s, now, err, sizeof(err)) == -1 ||
 		    move_letter(&s, now, j.letter, j.entry, &letter, err,
 		    sizeof(err)) == -1 || check_fs(&s, now->name, letter, at,

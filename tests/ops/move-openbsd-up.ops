@@ -1,0 +1,3 @@
+# image: obsd-raw
+# The OpenBSD partition 64M up, past its old place.
+move mbr3 at=262144

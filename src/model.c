@@ -105,6 +105,14 @@ dt_disk_read(const struct dt_src *src, struct dt_disk *d)
 	free(s0);
 
 	find_openbsd(d);
+	/* biosboot: "OpenBSD" after the jump, and 55AA (installboot). */
+	if (d->obsd >= 0 && d->outer[d->obsd].start < src->nsect &&
+	    (s0 = malloc(src->secsize)) != NULL) {
+		d->biosboot = dt_read(src, d->outer[d->obsd].start, 1, s0) ==
+		    0 && memcmp(s0 + 3, "OpenBSD", 7) == 0 && s0[510] == 0x55 &&
+		    s0[511] == 0xaa;
+		free(s0);
+	}
 	dt_label_read(src, d);
 	if (!d->haslabel) {
 		if (d->obsd >= 0) {

@@ -129,7 +129,7 @@ A FILE holds one operation on each line, as the screen makes them:
 | `resize` | A new size; the start stays. |
 | `gpt-fix-end` | Moves the backup GPT to the end of a disk that has grown. |
 | `area` | The OpenBSD area of the disklabel. |
-| `move` | A new start, with the data. |
+| `move` | A new start, with the data. The OpenBSD partition moves with its disklabel and its letters. |
 | `copy` | A new partition with the data of another one, on this disk or another disk. |
 | `auto` | The installer's automatic layout, with an FFS on each partition. |
 | `installboot` | Makes the disk boot. |

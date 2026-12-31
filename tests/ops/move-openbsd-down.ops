@@ -1,0 +1,5 @@
+# image: obsd-raw
+# The OpenBSD partition 2M down: the data for its old label sector waits
+# in the journal until the tables show the new place. No biosboot, so no
+# installboot.
+move mbr3 at=126976

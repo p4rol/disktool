@@ -219,6 +219,7 @@ Resize the selected partition; its start stays.
 On the disk row, use the space at the end of a disk that has grown.
 .It v
 Move the selected partition, with its data.
+The OpenBSD partition moves with its disklabel and its letters.
 .It y
 Copy the selected partition, with its data, to free space of this disk or of
 another disk.
@@ -501,7 +502,26 @@ and
 give the whole OpenBSD partition.
 .It Cm move Ar partition Cm at= Ns Ar sector
 A new start, with the data; the size stays.
-Swap moves in the tables only, and the OpenBSD partition does not move.
+Swap moves in the tables only.
+.Pp
+The OpenBSD partition moves with its disklabel and its letters, such as to
+make room for an EFI system partition before it.
+Each letter moves by the same number of sectors, and the DUID stays, so
+.Pa /etc/fstab
+stays right.
+c stays the whole disk, and the letters of other entries stay.
+Nothing of the disk can be in use: use a second disk, not the disk of the
+running system.
+Apply checks each filesystem before and after the move.
+When sector 0 of the OpenBSD partition holds biosboot, the disk boots by
+MBR.
+Then Apply runs
+.Xr installboot 8
+again, with the
+.Pa /boot
+of the disk, as biosboot holds the place of
+.Pa /boot .
+A disk that boots by UEFI needs nothing more.
 .It Xo
 .Cm copy
 .Oo Ar disk : Oc Ns Ar partition
@@ -616,6 +636,9 @@ The journal
 .Pa /var/db/disktool/move.journal
 records which pieces are done.
 The tables change after the last piece.
+A move of the OpenBSD partition writes no data over its old disklabel while
+the tables show the old place.
+The data for that sector waits in the journal.
 After a stop, such as a power cut,
 .Cm resume
 finishes the move or puts it back.
@@ -729,6 +752,5 @@ uses
 when the e2fsprogs package is installed.
 .Pp
 Logical and extended MBR entries can be read, but not changed.
-The OpenBSD partition does not move.
 .Pp
 A softraid operation needs a real disk, not a disk image.

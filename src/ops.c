@@ -2973,6 +2973,10 @@ dt_move_tables(struct dt_disk *d, int letter, int entry, uint64_t dst,
 	if ((i = find_outer(d, entry)) == -1)
 		return fail(err, esize, "there is no %s entry %d",
 		    what(d->table), entry);
+	if (d->outer[i].openbsd && d->haslabel && d->outer[i].start != dst) {
+		dt_move_area(d, d->outer[i].start, dst);
+		d->labelsect = dst + DOS_LABELSECTOR;
+	}
 	if ((p = outer_letter(d, i)) != NULL) {
 		p->off = dst;
 		if (c_stale(d))
@@ -2982,6 +2986,33 @@ dt_move_tables(struct dt_disk *d, int letter, int entry, uint64_t dst,
 	if (!(d->outer[i].plan & DT_PLAN_NEW))
 		d->outer[i].plan |= DT_PLAN_MOVE;
 	return 0;
+}
+
+/*
+ * The disklabel of a move of the OpenBSD entry from sector from to sector
+ * to: the area and each own letter move by as much. c and the letters of
+ * other entries stay. Resume uses this alone when the entry shows the new
+ * place and the disklabel the old one (the kernel reads the label there
+ * already).
+ */
+void
+dt_move_area(struct dt_disk *d, uint64_t from, uint64_t to)
+{
+	struct dt_part *p;
+	int k;
+
+	for (k = 0; k < d->npart; k++) {
+		p = &d->part[k];
+		if (!dt_own_letter(p))
+			continue;
+		p->off = p->off - from + to;
+		if (!(p->plan & DT_PLAN_NEW))
+			p->plan |= DT_PLAN_MOVE;
+	}
+	d->bstart = d->bstart - from + to;
+	d->bend = d->bend - from + to;
+	if (c_stale(d))
+		d->part['c' - 'a'].size = d->nsect;
 }
 
 static int
@@ -3048,12 +3079,75 @@ move_part(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	return dt_move_tables(d, op->letter, 0, at, err, esize);
 }
 
+/* A letter of the disklabel's own, which moves with the OpenBSD entry. */
+int
+dt_own_letter(const struct dt_part *p)
+{
+	return p->letter != 0 && p->letter != 'c' && p->origin == DT_OWN;
+}
+
+/*
+ * Can the OpenBSD entry i move, with its disklabel and its letters (D32)?
+ * Nothing of the disk can be in use. *end: the end of what moves, from the
+ * start of the entry (sector 0 holds biosboot) to the end of the last
+ * letter.
+ */
+static int
+openbsd_movable(struct dt_disk *d, int i, const char *who, uint64_t *end,
+    char *err, size_t esize)
+{
+	struct dt_outer *o = &d->outer[i];
+	struct dt_part *p;
+	const char *why;
+	int k;
+
+	if (!d->haslabel || d->labelsect != o->start + DOS_LABELSECTOR)
+		return fail(err, esize, "%s holds no disklabel: disktool moves "
+		    "the OpenBSD partition with its disklabel only", who);
+	if (d->newlabel || d->labelback)
+		return fail(err, esize, "the disklabel of %s is new in this "
+		    "queue: apply the queue first", who);
+	*end = d->labelsect + 1;
+	for (k = 0; k < d->npart; k++) {
+		p = &d->part[k];
+		if (p->letter == 0)
+			continue;
+		if ((why = in_use(p, dt_own_letter(p))) != NULL)
+			return fail(err, esize, "%c %s: nothing of the disk can "
+			    "be in use when the OpenBSD partition moves",
+			    p->letter, why);
+		if (p->letter == 'c' && p->fs.kind != DT_FS_NONE)
+			return fail(err, esize, "c holds a %s filesystem: its "
+			    "data is all over the disk, and would not move",
+			    dt_fs_name(p->fs.kind));
+		if (p->letter == 'c' || p->origin == DT_FROM_OUTER)
+			continue;
+		if (p->origin == DT_STALE)
+			return fail(err, esize, "%c is stale (%s): delete it "
+			    "first", p->letter, d->table == DT_TAB_NONE ?
+			    "outside the OpenBSD area" : "no entry of the table");
+		if (p->issues & (DT_ISS_OUTSIDE | DT_ISS_PASTEND))
+			return fail(err, esize, "%c is not inside the OpenBSD "
+			    "area: fix the disklabel first", p->letter);
+		if (p->issues & DT_ISS_OVERLAP)
+			return fail(err, esize, "%c overlaps %s: fix the "
+			    "disklabel first", p->letter, p->overlaps);
+		if (p->fs.kind != DT_FS_NONE && p->fs.problem[0] != '\0')
+			return fail(err, esize, "the %s filesystem on %c: %s: "
+			    "disktool does not move it", dt_fs_name(p->fs.kind),
+			    p->letter, p->fs.problem);
+		if (p->off + p->size > *end)
+			*end = p->off + p->size;
+	}
+	return 0;
+}
+
 static int
 move_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 {
 	struct dt_outer *o, *q;
 	struct dt_fs *fs;
-	uint64_t at, lo, hi;
+	uint64_t at, lo, hi, end = 0;
 	char who[32];
 	int i, k;
 
@@ -3062,10 +3156,8 @@ move_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	o = &d->outer[i];
 	fs = &d->outerfs[i];
 	snprintf(who, sizeof(who), "%s %d", what(d->table), o->index);
-	if (o->openbsd)
-		return fail(err, esize, "%s is the OpenBSD partition: a move of "
-		    "it, with its disklabel and all its letters, is not in this "
-		    "release", who);
+	if (o->openbsd && openbsd_movable(d, i, who, &end, err, esize) == -1)
+		return -1;
 	if (d->table == DT_TAB_MBR && o->mbrtype == 0xee)
 		return fail(err, esize, "%s is the 0xEE entry of a hybrid MBR",
 		    who);
@@ -3114,8 +3206,10 @@ move_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	op->slot = i;
 	op->was_off = o->start;
 	op->off = at;
-	op->len = o->size;
+	op->len = o->openbsd ? end - o->start : o->size;
 	op->was_fs = fs->kind;
+	op->area = o->openbsd;
+	op->bootagain = o->openbsd && d->biosboot;
 	return dt_move_tables(d, 0, o->index, at, err, esize);
 }
 
@@ -4421,6 +4515,105 @@ journal_name(const struct dt_disk *d, char *buf, size_t size)
  * The steps of a move: a check, the data in chunks with the journal, the
  * tables after the last chunk, a check. Swap moves in the tables only.
  */
+/* The own letters of d: "a, d and e". */
+static void
+own_letters(const struct dt_disk *d, char *buf, size_t size)
+{
+	char l[DT_MAXPART];
+	int k, m = 0;
+
+	for (k = 0; k < d->npart; k++)
+		if (dt_own_letter(&d->part[k]))
+			l[m++] = d->part[k].letter;
+	buf[0] = '\0';
+	if (m == 0) {
+		dt_strlcpy(buf, "no letters", size);
+		return;
+	}
+	for (k = 0; k < m; k++)
+		snprintf(buf + strlen(buf), size - strlen(buf), "%s%c",
+		    k == 0 ? "" : k == m - 1 ? " and " : ", ", l[k]);
+}
+
+/*
+ * The steps of a move of the OpenBSD entry: a check of each filesystem,
+ * the data, the entry, the disklabel, a check of each, and installboot
+ * when the disk boots by MBR.
+ */
+static int
+area_move_steps(const struct dt_disk *before, const struct dt_disk *after,
+    const struct dt_op *op, char (*out)[DT_INFOLEN], int n, int max)
+{
+	const struct dt_outer *o = &after->outer[op->slot];
+	const struct dt_part *p;
+	char dev[300], hs[16], hc[16], jn[300], ls[64];
+	uint64_t chunk = dt_move_chunk(after->secsize), shift, keep;
+	int k;
+
+	for (k = 0; k < before->npart; k++) {
+		p = &before->part[k];
+		if (!dt_own_letter(p) || !dt_checked_fs(p->fs.kind))
+			continue;
+		rdev(before, p->letter, 0, dev, sizeof(dev));
+		n = check_step(dev, p->fs.kind, "before the move", out, n, max);
+	}
+	own_letters(before, ls, sizeof(ls));
+	dt_human(op->len * after->secsize, hs, sizeof(hs));
+	dt_human(chunk * after->secsize, hc, sizeof(hc));
+	journal_name(after, jn, sizeof(jn));
+	shift = op->off > op->was_off ? op->off - op->was_off :
+	    op->was_off - op->off;
+	n = step(out, n, max, "move the data of the OpenBSD partition (its "
+	    "disklabel and %s, %s): sectors %llu to %llu to sectors %llu to "
+	    "%llu, in pieces of %s from its %s", ls, hs,
+	    (unsigned long long)op->was_off,
+	    (unsigned long long)(op->was_off + op->len - 1),
+	    (unsigned long long)op->off,
+	    (unsigned long long)(op->off + op->len - 1), hc,
+	    op->off < op->was_off ? "start" : "end");
+	n = step(out, n, max, "journal: %s, after each piece%s", jn,
+	    shift < chunk && shift < op->len ? "; each piece goes in it "
+	    "first, as the move is shorter than a piece" : "");
+	keep = before->labelsect;
+	if (keep >= op->off && keep < op->off + op->len)
+		n = step(out, n, max, "the data for sector %llu waits in the "
+		    "journal: that sector holds the disklabel until the tables "
+		    "show the new place", (unsigned long long)keep);
+	n = step(out, n, max, "%s: entry %d: sectors %llu to %llu (they were "
+	    "%llu to %llu), after the last piece", what(after->table),
+	    o->index, (unsigned long long)op->off,
+	    (unsigned long long)(op->off + o->size - 1),
+	    (unsigned long long)op->was_off,
+	    (unsigned long long)(op->was_off + o->size - 1));
+	n = step(out, n, max, "disklabel: in sector %llu, with the same duid: "
+	    "the OpenBSD area %llu to %llu, and %s %llu sectors %s",
+	    (unsigned long long)after->labelsect,
+	    (unsigned long long)after->bstart,
+	    (unsigned long long)after->bend, ls, (unsigned long long)shift,
+	    op->off > op->was_off ? "higher" : "lower");
+	if (keep >= op->off && keep < op->off + op->len)
+		n = step(out, n, max, "sector %llu: its data, from the journal",
+		    (unsigned long long)keep);
+	if (op->bootagain)
+		n = step(out, n, max, "installboot -v -r FOLDER %s "
+		    "/usr/mdec/biosboot FOLDER/boot: biosboot holds the place "
+		    "of /boot on a, which moved; the /boot of the disk stays",
+		    after->name);
+	else
+		n = step(out, n, max, "no installboot: sector %llu, the start "
+		    "of the OpenBSD partition, holds no biosboot (a boot by UEFI "
+		    "needs nothing more)", (unsigned long long)op->was_off);
+	n = step(out, n, max, "journal: removed");
+	for (k = 0; k < after->npart; k++) {
+		p = &after->part[k];
+		if (!dt_own_letter(p) || !dt_checked_fs(p->fs.kind))
+			continue;
+		rdev(after, p->letter, 0, dev, sizeof(dev));
+		n = check_step(dev, p->fs.kind, "after the move", out, n, max);
+	}
+	return n;
+}
+
 static int
 move_steps(const struct dt_disk *before, const struct dt_disk *after,
     const struct dt_op *op, char (*out)[DT_INFOLEN], int n, int max)
@@ -4431,6 +4624,8 @@ move_steps(const struct dt_disk *before, const struct dt_disk *after,
 	uint64_t chunk = dt_move_chunk(after->secsize), shift;
 	int k;
 
+	if (op->area)
+		return area_move_steps(before, after, op, out, n, max);
 	if (op->letter != 0) {
 		p = &after->part[op->slot];
 		snprintf(who, sizeof(who), "%c", p->letter);

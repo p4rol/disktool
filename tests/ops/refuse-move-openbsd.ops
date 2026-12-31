@@ -1,3 +1,3 @@
 # image: mbr-basic
-# The OpenBSD partition does not move with its disklabel (D6).
+# The OpenBSD partition fills the disk: there is no room to move it.
 move mbr3 at=128

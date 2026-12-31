@@ -454,7 +454,19 @@ keys y
 check find-gpt-queued
 keys Escape q y
 
-# 19. With no terminal, disktool says so and stops.
+# 19. A move of the OpenBSD partition (Phase 14): v on its row says that
+# the disklabel and letters move with it; "end" queues it, with each
+# letter at its new place, and the steps end with installboot.
+start 80 24 screen-256color en_US.UTF-8 -f "obsd-boot.img"
+keys Down Down v
+check move-openbsd-form
+keys e n d Enter
+check move-openbsd-queued
+keys a
+check move-openbsd-steps
+keys Escape q q y
+
+# 20. With no terminal, disktool says so and stops.
 n=$((n + 1))
 if ./disktool -f "$I/gpt-efi.img" </dev/null >"$tmp/notty.out" 2>&1 ||
     ! grep -q 'needs a terminal' "$tmp/notty.out"; then

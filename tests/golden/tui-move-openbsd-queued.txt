@@ -1,0 +1,24 @@
+ disktool  obsd-boot.img  512.0M  MBR  duid 3333333333333333
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x                                       xa   xb swxd   x                       x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 MBR
+ free                                    256.0M
+ MBR 3*  A6 OpenBSD                      256.0M                 move
+   a     4.2BSD        ffs2               32.0M  324.0K   31.6M move
+   b     swap                             32.0M                 move
+   d     ext2fs        ext2               32.0M    1.0M   31.0M move
+   free                                  160.0M
+   c     unused                          512.0M
+
+
+
+
+
+
+
+
+ queue (1): move mbr3 at=524288                                         preview
+ queued: move mbr3 at=524288
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

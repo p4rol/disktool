@@ -1,0 +1,16 @@
+obsd-raw.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 6666666666666666
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  3    A6 OpenBSD                131072       524288   256.0M         holds the disklabel
+  free                                1       131071    64.0M
+  free                           655360       393216   192.0M
+
+  disklabel in sector 131073: OpenBSD area 131072 to 655360 (256.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        131136         8192     4.0M
+  c    unused             0      1048576   512.0M
+  d    4.2BSD        147456         8192     4.0M
+  free               139328         8128     4.0M
+  free               155648       499712   244.0M

@@ -1,0 +1,31 @@
+obsd-raw.img: 1 operation from move-openbsd-down.ops; nothing is written
+Before it writes, Apply saves the tables of obsd-raw.img in /var/backups/disktool/.
+
+1. move mbr3 at=126976
+   move the data of the OpenBSD partition (its disklabel and a and d, 12.0M): sectors 131072 to 155647 to sectors 126976 to 151551, in pieces of 1.0M from its start
+   journal: obsd-raw.img.disktool/move.journal, after each piece
+   the data for sector 131073 waits in the journal: that sector holds the disklabel until the tables show the new place
+   MBR: entry 3: sectors 126976 to 651263 (they were 131072 to 655359), after the last piece
+   disklabel: in sector 126977, with the same duid: the OpenBSD area 126976 to 651264, and a and d 4096 sectors lower
+   sector 131073: its data, from the journal
+   no installboot: sector 131072, the start of the OpenBSD partition, holds no biosboot (a boot by UEFI needs nothing more)
+   journal: removed
+
+The disk after the queue:
+
+obsd-raw.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 6666666666666666
+
+  MBR  type                       start         size           fs     notes
+  3    A6 OpenBSD                126976       524288   256.0M         queued: new start; holds the disklabel
+  free                                1       126975    62.0M
+  free                           651264       397312   194.0M
+
+  disklabel in sector 126977: OpenBSD area 126976 to 651264 (256.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        127040         8192     4.0M                                         queued: new start
+  c    unused             0      1048576   512.0M
+  d    4.2BSD        143360         8192     4.0M                                         queued: new start
+  free               135232         8128     4.0M
+  free               151552       499712   244.0M
+exit 0

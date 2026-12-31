@@ -241,6 +241,8 @@ struct dt_disk {
 					   read before */
 	int		 labelback;	/* the queue recovers the OpenBSD entry:
 					   its disklabel shows after Apply */
+	int		 biosboot;	/* sector 0 of the OpenBSD entry holds
+					   biosboot: the disk boots by MBR */
 };
 
 /* io.c */
@@ -507,6 +509,10 @@ struct dt_op {
 	char		 newduid[17];	/* duid: the new DUID */
 	int		 nofstab;	/* duid fstab=no */
 	int		 found;		/* recover: DT_FS_*, DT_FS_LABEL_FOUND */
+	int		 area;		/* move: of the OpenBSD entry, with its
+					   disklabel and letters */
+	int		 bootagain;	/* move of the OpenBSD entry: installboot
+					   again, as the disk boots by MBR */
 
 	/* Found by dt_op_apply(), for the steps. */
 	int		 slot;		/* index in part[] or outer[] */
@@ -561,6 +567,8 @@ int		 dt_chunk_fill(const struct dt_disk *, struct dt_chunkref *,
 int		 dt_sr_other(const struct dt_op *, int, const char *);
 int		 dt_move_tables(struct dt_disk *, int, int, uint64_t, char *,
 		    size_t);
+void		 dt_move_area(struct dt_disk *, uint64_t, uint64_t);
+int		 dt_own_letter(const struct dt_part *);
 int		 dt_checked_fs(int);
 void		 dt_move_room(const struct dt_disk *, int, int, uint64_t *,
 		    uint64_t *);
@@ -666,6 +674,9 @@ struct dt_journal {
 	uint64_t	 chunk;		/* sectors */
 	int		 buffered;	/* each chunk goes in the journal first */
 	uint64_t	 keep;		/* the label sector: never written */
+	uint64_t	 area;		/* a move of the OpenBSD entry: the old
+					   start of its area; else UINT64_MAX */
+	int		 boot;		/* installboot again after it */
 	/* The state, in two slots that are written in turn. */
 	uint64_t	 seq;
 	int		 state;		/* enum dt_jstate */
@@ -684,6 +695,8 @@ int		 dt_journal_where(const struct dt_journal *,
 int		 dt_move_copy(const struct dt_src *, struct dt_journal *, char *,
 		    size_t);
 int		 dt_move_back(const struct dt_src *, struct dt_journal *, char *,
+		    size_t);
+int		 dt_move_saved(const struct dt_src *, struct dt_journal *, char *,
 		    size_t);
 int		 dt_copy_blocks(const struct dt_src *, uint64_t, uint64_t,
 		    const struct dt_src *, uint64_t, uint64_t, uint64_t, char *,

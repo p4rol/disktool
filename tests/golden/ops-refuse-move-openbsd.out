@@ -1,2 +1,2 @@
-disktool: refuse-move-openbsd.ops:3: move mbr3 at=128: MBR 3 is the OpenBSD partition: a move of it, with its disklabel and all its letters, is not in this release
+disktool: refuse-move-openbsd.ops:3: move mbr3 at=128: MBR 3 (2097088 sectors) does not fit at sector 128: the entries can use sectors 1 to 2097151
 exit 1

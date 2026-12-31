@@ -37,8 +37,17 @@
  *                        a number; the slot with the higher number is the
  *                        state, and each write goes in the other slot, so
  *                        a torn write leaves the state before it;
+ *   bytes 5120 to 5631   a move of the OpenBSD partition: the head of the
+ *                        data for the old label sector, with its CRC; the
+ *                        data comes after the room of one chunk;
  *   bytes 8192 to 8703   the head of the chunk in the journal, with the
  *                        CRC of its data, which comes after it.
+ *
+ * A move of the OpenBSD partition (Phase 14) carries its disklabel: the
+ * label sector is copied, not blanked. Its old place is still never
+ * written while the tables show the old place. On a move to lower
+ * sectors, the data that goes there waits in the journal, and
+ * dt_move_saved writes it after the tables.
  */
 #include <sys/types.h>
 #include <sys/dkio.h>
@@ -66,6 +75,8 @@
 #define J_SLOTSIZE	512
 #define J_BUFHEAD	8192
 #define J_BUFDATA	(8192 + 512)
+#define J_KEEPHEAD	5120
+#define J_KEEPDATA(j)	(J_BUFDATA + (off_t)((j)->chunk * (j)->secsize))
 
 static int fail(char *, size_t, const char *, ...)
     __attribute__((__format__(__printf__, 3, 4)));
@@ -116,7 +127,8 @@ stop_now(int point)
 
 	if (e == NULL || sscanf(e, "%llu:%c", &n, &p) != 2 || p != point)
 		return 0;
-	if (point != 'c' && point != 't' && point != 'r' && n != stop_count)
+	if (point != 'c' && point != 't' && point != 'r' && point != 'o' &&
+	    n != stop_count)
 		return 0;
 	printf("   test: stopped at %s\n", e);
 	fflush(stdout);
@@ -615,6 +627,9 @@ dt_journal_start(struct dt_journal *j, char *err, size_t esize)
 	    (unsigned long long)j->src, (unsigned long long)j->dst,
 	    (unsigned long long)j->len, (unsigned long long)j->chunk,
 	    j->buffered, keep);
+	if (j->area != UINT64_MAX && n < J_HEAD)
+		n += (size_t)snprintf(buf + n, J_HEAD - n, "area %llu\nboot %d\n",
+		    (unsigned long long)j->area, j->boot);
 	if (n >= J_HEAD - 16 || add_crc(buf, n, J_HEAD) >= J_HEAD) {
 		free(buf);
 		return fail(err, esize, "%s", "the journal head is too long");
@@ -707,6 +722,14 @@ dt_journal_read(const char *path, struct dt_journal *j, int rw, char *err,
 	j->keep = UINT64_MAX;
 	if (strcmp(v, "-") != 0 && number(head, "label", &j->keep) == -1)
 		goto bad;
+	/* A move of the OpenBSD partition: the old start of its area. */
+	j->area = UINT64_MAX;
+	if (value(head, "area", v, sizeof(v)) == 0) {
+		if (number(head, "area", &j->area) == -1 ||
+		    number(head, "boot", &x) == -1 || j->keep == UINT64_MAX)
+			goto bad;
+		j->boot = x != 0;
+	}
 	if (number(head, "sectors", &j->nsect) == -1 ||
 	    number(head, "from", &j->src) == -1 ||
 	    number(head, "to", &j->dst) == -1 ||
@@ -874,6 +897,82 @@ blank_label(const struct dt_src *s, uint64_t keep, uint64_t from,
 		memset(buf + (keep - from) * s->secsize, 0, s->secsize);
 }
 
+/* Does a move of the OpenBSD partition write sectors to to to + cnt - 1
+ * over the old label sector? */
+static int
+keeps(const struct dt_journal *j, uint64_t to, uint64_t cnt)
+{
+	return j->area != UINT64_MAX && j->keep >= to && j->keep < to + cnt;
+}
+
+/* The data for the old label sector, in the journal. */
+static int
+put_keep(struct dt_journal *j, const uint8_t *data, char *err, size_t esize)
+{
+	char head[J_SLOTSIZE];
+	size_t n;
+
+	memset(head, 0, sizeof(head));
+	n = (size_t)snprintf(head, sizeof(head), "sector %llu\ndata %08x\n",
+	    (unsigned long long)j->keep, dt_crc32(data, j->secsize));
+	add_crc(head, n, sizeof(head));
+	if (write_at(j->fd, J_KEEPDATA(j), data, j->secsize) == -1 ||
+	    jsync(j) == -1 ||
+	    write_at(j->fd, J_KEEPHEAD, head, sizeof(head)) == -1 ||
+	    jsync(j) == -1)
+		return fail(err, esize, "%s: %s", j->path, strerror(errno));
+	return 0;
+}
+
+/* Is the data for the old label sector in the journal, whole? */
+static int
+get_keep(const struct dt_journal *j, uint8_t *data)
+{
+	char head[J_SLOTSIZE + 1], v[16];
+	uint64_t sect;
+
+	memset(head, 0, sizeof(head));
+	if (j->fd == -1 || pread(j->fd, head, J_SLOTSIZE, J_KEEPHEAD) !=
+	    J_SLOTSIZE || !crc_good(head) ||
+	    number(head, "sector", &sect) == -1 || sect != j->keep ||
+	    value(head, "data", v, sizeof(v)) == -1 ||
+	    pread(j->fd, data, j->secsize, J_KEEPDATA(j)) !=
+	    (ssize_t)j->secsize)
+		return 0;
+	return dt_crc32(data, j->secsize) == (uint32_t)strtoull(v, NULL, 16);
+}
+
+/*
+ * The data for the old label sector, which a move of the OpenBSD
+ * partition to lower sectors did not write: it goes there now, after the
+ * tables show the new place.
+ */
+int
+dt_move_saved(const struct dt_src *s, struct dt_journal *j, char *err,
+    size_t esize)
+{
+	uint8_t *buf;
+	int rc = 0;
+
+	if (!keeps(j, j->dst, j->len))
+		return 0;
+	if ((buf = malloc(j->secsize)) == NULL)
+		return fail(err, esize, "%s", "out of memory");
+	if (!get_keep(j, buf))
+		rc = fail(err, esize, "the data for sector %llu is not in the "
+		    "journal %s", (unsigned long long)j->keep, j->path);
+	else if (dt_write(s, j->keep, 1, buf) == -1)
+		rc = fail(err, esize, "%s: cannot write sector %llu: %s",
+		    s->name, (unsigned long long)j->keep, strerror(errno));
+	else if (dt_sync(s, err, esize) == -1)
+		rc = -1;
+	else
+		printf("   sector %llu: its data, from the journal\n",
+		    (unsigned long long)j->keep);
+	free(buf);
+	return rc;
+}
+
 /* Writes cnt sectors at to, but never the label sector keep. */
 static int
 put_sectors(const struct dt_src *s, uint64_t to, uint64_t cnt,
@@ -914,7 +1013,15 @@ one_chunk(const struct dt_src *s, struct dt_journal *j, int state,
 		return fail(err, esize, "%s: cannot read sectors %llu to %llu: "
 		    "%s", s->name, (unsigned long long)from,
 		    (unsigned long long)(from + cnt - 1), strerror(errno));
-	blank_label(s, j->keep, from, cnt, buf);
+	if (j->area == UINT64_MAX)
+		blank_label(s, j->keep, from, cnt, buf);
+	else if (state == DT_J_BACK && keeps(j, from, cnt) &&
+	    !get_keep(j, buf + (j->keep - from) * s->secsize))
+		return fail(err, esize, "the data for sector %llu is not in the "
+		    "journal %s", (unsigned long long)j->keep, j->path);
+	if (state == DT_J_COPY && keeps(j, to, cnt) &&
+	    put_keep(j, buf + (j->keep - to) * s->secsize, err, esize) == -1)
+		return -1;
 	if (j->buffered) {
 		if (put_buffer(j, state, k, buf, cnt, err, esize) == -1)
 			return -1;
@@ -981,6 +1088,9 @@ pending(const struct dt_src *s, struct dt_journal *j, uint8_t *buf,
 		return 0;
 	printf("   piece %llu is in the journal: written from there\n",
 	    (unsigned long long)k);
+	if (j->state == DT_J_COPY && keeps(j, to, cnt) &&
+	    put_keep(j, buf + (j->keep - to) * s->secsize, err, esize) == -1)
+		return -1;
 	if (put_sectors(s, to, cnt, buf, j->keep) == -1)
 		return fail(err, esize, "%s: cannot write sectors %llu to %llu: "
 		    "%s", s->name, (unsigned long long)to,

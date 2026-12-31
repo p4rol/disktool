@@ -1,0 +1,35 @@
+gpt-efi.img: 2 operations from move-openbsd-gpt.ops; nothing is written
+Before it writes, Apply saves the tables of gpt-efi.img in /var/backups/disktool/.
+
+1. resize gpt1 size=600000
+   GPT: entry 1: sectors 81984 to 681983 (293.0M; it was 472.0M)
+   disklabel: OpenBSD area 81984 to 681984 (it was 81984 to 1048543)
+
+2. move gpt1 at=200000
+   fsck_ffs -f -n gpt-efi.img:a (before the move)
+   move the data of the OpenBSD partition (its disklabel and a, 32.0M): sectors 81984 to 147519 to sectors 200000 to 265535, in pieces of 1.0M from its end
+   journal: gpt-efi.img.disktool/move.journal, after each piece
+   GPT: entry 1: sectors 200000 to 799999 (they were 81984 to 681983), after the last piece
+   disklabel: in sector 200001, with the same duid: the OpenBSD area 200000 to 800000, and a 118016 sectors higher
+   no installboot: sector 81984, the start of the OpenBSD partition, holds no biosboot (a boot by UEFI needs nothing more)
+   journal: removed
+   fsck_ffs -f -n gpt-efi.img:a (after the move)
+
+The disk after the queue:
+
+gpt-efi.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 5555555555555555
+
+  GPT  type                       start         size           fs     notes
+  0    EFI System                    64        81920    40.0M  fat32  name "EFI"; letter i in the disklabel; label "EFISYS"
+  1    OpenBSD                   200000       600000   293.0M         queued: new size; queued: new start; name "OpenBSD"; holds the disklabel
+  free                            81984       118016    57.6M
+  free                           800000       248543   121.4M
+
+  disklabel in sector 200001: OpenBSD area 200000 to 800000 (293.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        200000        65536    32.0M  ffs2     324.0K    31.6M               queued: new start
+  c    unused             0      1048576   512.0M
+  i    MSDOS             64        81920    40.0M  fat32    301.0K    39.1M               from GPT 0; label "EFISYS"
+  free               265536       534464   261.0M
+exit 0

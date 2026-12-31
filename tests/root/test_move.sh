@@ -328,7 +328,8 @@ same "$l" ext2 ext2; ok "$l" ext2
 gone
 detach
 
-# 5. MBR: a FAT entry with a letter moves; the OpenBSD partition does not.
+# 5. MBR: a FAT entry with a letter moves; then the OpenBSD partition
+# moves into the space it left, with a (Phase 14).
 name=mbr-entries
 n=$((n + 1))
 new 128
@@ -343,9 +344,12 @@ apply_ok 'move mbr0 at=65536'
 at "$l" 65536
 rule7
 same "$l" fat; ok "$l" fat; same a ffs; ok a ffs
-if apply 'move mbr3 at=98304'; then
-	bad "the OpenBSD partition was moved"
-fi
+a0=$(off a)
+apply_ok 'move mbr3 at=98304'
+[ "$(start 3)" = 98304 ] || bad "mbr3 starts at $(start 3), not 98304"
+at a $((a0 - 32768))
+rule7
+same a ffs; ok a ffs
 apply_ok "move mbr0 at=$s0"
 at "$l" "$s0"
 same "$l" fat; ok "$l" fat

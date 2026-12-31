@@ -1,0 +1,24 @@
+ disktool  obsd-boot.img  512.0M  MBR  duid 3333333333333333
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x          xa   xb swxd  x                        x                            x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 MBR
+ freelq move qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ MBR x                                                                    x
+   a x mbr3, the OpenBSD partition (256.0M), starts at sector 131072,     x
+   b x   with 64.0M free before it and 192.0M after it. Its disklabel     x
+   d x   and letters move with it, with their data. New start: a sector,  x
+   frx   +SIZE or -SIZE (such as -64M), start or end.                     x
+   c x                                                                    x
+ freex     new start: _                                                   x
+     x                                                                    x
+     x type: text                                                         x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+
+
+ queue: empty                                                           preview
+ MBR 3*: holds the disklabel
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit
