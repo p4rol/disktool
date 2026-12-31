@@ -220,13 +220,13 @@ stopped_move(const struct sources *s, const char *why)
 
 /*
  * Parses -f, -S, -v, and -n or -a (nflag), and opens the disks and images.
- * With no disk
- * and no image: every disk of the system. With file, the last argument is
- * a FILE, and there must be one disk or image.
+ * With no disk and no image: every disk of the system. With one, or with
+ * file (then the last argument is a FILE), there must be one disk or
+ * image.
  */
 static void
 open_sources(int argc, char *argv[], const char *opts, int *verbose,
-    int *nflag, char **file, struct sources *s)
+    int *nflag, char **file, int one, struct sources *s)
 {
 	const char *errstr;
 	char **images = NULL, **names, **nl, errbuf[512];
@@ -269,6 +269,8 @@ open_sources(int argc, char *argv[], const char *opts, int *verbose,
 		if (argc + nimages != 1)
 			usage();
 	}
+	if (one && argc + nimages != 1)
+		usage();
 	names = argv;
 	nnames = argc;
 	if (nnames == 0 && nimages == 0) {
@@ -323,7 +325,7 @@ cmd_show(int argc, char *argv[])
 	struct dt_disk *d;
 	int i, verbose = 0, moved;
 
-	open_sources(argc, argv, "f:S:v", &verbose, &verbose, NULL, &s);
+	open_sources(argc, argv, "f:S:v", &verbose, &verbose, NULL, 0, &s);
 	moved = stopped_move(&s, "disktool changes nothing until then");
 	if (pledge("stdio", NULL) == -1)
 		err(1, "pledge");
@@ -358,10 +360,8 @@ cmd_find(int argc, char *argv[])
 	char hs[16], hl[16], (*lines)[DT_INFOLEN], why[256];
 	int i, k, n, verbose = 0, whole = 0;
 
-	open_sources(argc, argv, "af:S:", &verbose, &whole, NULL, &s);
-	if (s.n + s.status != 1)
-		usage();
-	if (s.n == 0)
+	open_sources(argc, argv, "af:S:", &verbose, &whole, NULL, 1, &s);
+	if (s.n != 1)
 		return 1;
 	if (pledge("stdio", NULL) == -1)
 		err(1, "pledge");
@@ -443,7 +443,7 @@ cmd_tui(int argc, char *argv[])
 	if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))
 		errx(1, "the screen needs a terminal; for text, use "
 		    "\"disktool show\"");
-	open_sources(argc, argv, "f:S:", &verbose, &verbose, NULL, &s);
+	open_sources(argc, argv, "f:S:", &verbose, &verbose, NULL, 0, &s);
 	if (s.n == 0)
 		errx(1, "no disk to show");
 	read_duids();
@@ -795,7 +795,7 @@ cmd_apply(int argc, char *argv[])
 	char *file, *text, *line, *next, why[512], jpath[1024];
 	int i, k, n, lineno = 0, verbose = 0, nflag = 0, rc;
 
-	open_sources(argc, argv, "f:nS:", &verbose, &nflag, &file, &s);
+	open_sources(argc, argv, "f:nS:", &verbose, &nflag, &file, 1, &s);
 	if (s.n != 1)
 		return 1;
 	read_duids();

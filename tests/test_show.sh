@@ -116,6 +116,20 @@ for spec in tests/images/*.spec; do
 	fi
 	rm -f "$tmp/$name.img"
 done
+
+# find and apply take one disk or image. With none or two, the usage line
+# comes before any disk is opened: find opened every disk, and as a user
+# it said "Permission denied" and no usage.
+for args in "find" "find -a" "find -f $tmp/x.img -f $tmp/y.img" "apply"; do
+	./disktool $args >"$tmp/usage.out" 2>&1
+	rc=$?
+	if [ "$rc" -ne 2 ] || ! head -1 "$tmp/usage.out" | grep -q '^usage: '
+	then
+		echo "FAIL disktool $args: exit $rc, not the usage line" >&2
+		cat "$tmp/usage.out" >&2
+		fail=$((fail + 1))
+	fi
+done
 if [ "$gold" -eq 1 ] || [ -n "$keep" ]; then
 	[ "$fail" -eq 0 ] || exit 1
 	[ -n "$keep" ] && exit 0
