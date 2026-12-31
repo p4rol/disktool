@@ -182,6 +182,8 @@ Format: a new filesystem.
 Check the filesystem, and repair it if you ask.
 .It e
 A new label for a FAT or ext2 filesystem, with no format.
+The form also gives a new UUID for an ext2, or a new volume ID for a FAT:
+.Cm uuid .
 .It r
 Resize the selected partition; its start stays.
 On the disk row, use the space at the end of a disk that has grown.
@@ -382,6 +384,26 @@ from the dosfstools package for FAT, and
 .Xr e2label 8
 from the e2fsprogs package for ext2.
 The backup holds the sectors of the old label too.
+.It Cm uuid Ar partition Cm new
+A new random UUID for an ext2 filesystem, or a new volume ID for a FAT
+filesystem.
+For ext2,
+.Nm
+uses
+.Xr tune2fs 8
+from the e2fsprogs package.
+For FAT, it uses
+.Xr mlabel 1
+from the mtools package.
+The label stays.
+For ext2, the backup holds the superblock and each copy of it.
+For FAT, it holds the sectors with the volume ID and the label.
+.Nm
+refuses ext3 and ext4, which OpenBSD does not support.
+It also refuses an ext2 with metadata_csum and no metadata_csum_seed, or
+with uninit_bg.
+Their checksums use the UUID, and tune2fs writes each one again: more
+than a backup holds.
 .It Cm check Ar partition Op Cm repair=yes
 Check the filesystem.
 With

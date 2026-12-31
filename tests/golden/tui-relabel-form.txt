@@ -4,18 +4,18 @@ x EFISYxa   x                                                                  x
 mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
  Part    Type          FS    Mount         Size    Used    Free Notes
  disk                                    512.0M                 GPT
- GPT 0   EFI System    fat32              40.0M  301.0K   39.1M letter i
  GPT lq relabel qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
-   i x                                                                    x
-   a x A new label for the fat32 filesystem, with no format: 11           x
-   frx   characters at most; empty: no label.                             x
+ GPT x                                                                    x
+   i x A new label for the fat32 filesystem, with no format: 11           x
+   a x   characters at most; empty: no label. New volume ID: a random     x
+   frx   one.                                                             x
    c x                                                                    x
      x         label: EFISYS_                                             x
+     x new volume ID: < no >                                              x
      x                                                                    x
-     x type: text                                                         x
+     x up/down: field   left/right: choice   type: text                   x
      x                                                                    x
      mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
-
 
 
 

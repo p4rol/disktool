@@ -1,0 +1,4 @@
+# image: gpt-efi
+# uuid (Phase 12): a new volume ID for the FAT of GPT 0, with mlabel -n;
+# the label is given again, so that it stays.
+uuid gpt0 new

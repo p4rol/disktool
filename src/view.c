@@ -67,6 +67,8 @@ plan_note(char *buf, size_t size, int plan, int planfs)
 		note(buf, size, "%s", "queued: check");
 	if (plan & DT_PLAN_RELABEL)
 		note(buf, size, "%s", "queued: new label");
+	if (plan & DT_PLAN_UUID)
+		note(buf, size, "%s", "queued: new UUID");
 	if (plan & DT_PLAN_RESIZE)
 		note(buf, size, "%s", "queued: new size");
 	if (plan & DT_PLAN_MOVE)
@@ -473,6 +475,8 @@ plan_flag(char *buf, size_t size, int plan, int planfs)
 		snprintf(buf, size, "%s", "resize");
 	else if (plan & DT_PLAN_RELABEL)
 		snprintf(buf, size, "%s", "relabel");
+	else if (plan & DT_PLAN_UUID)
+		snprintf(buf, size, "%s", "new uuid");
 	else if (plan & DT_PLAN_CHANGED)
 		snprintf(buf, size, "%s", "changed");
 	else if (plan & DT_PLAN_SOFTRAID)
@@ -813,6 +817,11 @@ info_fs(char (*out)[DT_INFOLEN], int n, int max, const struct dt_fs *fs)
 		    dt_fs_name(fs->kind));
 	if (fs->label[0] != '\0')
 		n = info_line(out, n, max, "label: \"%s\"", fs->label);
+	if (fs->uuid[0] != '\0')
+		n = info_line(out, n, max, "%s: %s", fs->kind == DT_FS_FAT12 ||
+		    fs->kind == DT_FS_FAT16 || fs->kind == DT_FS_FAT32 ?
+		    "volume ID" : "UUID", strcmp(fs->uuid, "new") == 0 ?
+		    "a new one (queued)" : fs->uuid);
 	if (fs->problem[0] != '\0')
 		n = info_line(out, n, max, "fault: %s", fs->problem);
 	return n;

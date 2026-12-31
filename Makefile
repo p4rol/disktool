@@ -93,6 +93,7 @@ test-root: $(PROG) disktool-test tests/mkimg
 	sh tests/root/test_duid.sh
 	sh tests/root/test_mount.sh
 	sh tests/root/test_hotplug.sh
+	sh tests/root/test_uuid.sh
 
 install: $(PROG)
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man8 \

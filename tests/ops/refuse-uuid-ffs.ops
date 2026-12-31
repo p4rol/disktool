@@ -1,0 +1,3 @@
+# image: mbr-basic
+# uuid takes only ext2 and FAT.
+uuid a new

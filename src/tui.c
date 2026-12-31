@@ -667,7 +667,8 @@ static const char *help_text[] = {
 	    "this disk or of another one",
 	"f: format: a new filesystem",
 	"c: check the filesystem, and repair it if you ask",
-	"e: a new label for a FAT or ext2 filesystem, with no format",
+	"e: a new label for a FAT or ext2 filesystem, with no format, and a "
+	    "new UUID or volume ID",
 	"t: type and flags; on the disk row: a new DUID",
 	"m: mount point (for /etc/fstab)",
 	"o: mount or unmount now; on swap, swap on or off. Only when the "
@@ -1784,9 +1785,9 @@ act_relabel(struct tui *t)
 	const struct dt_disk *d = view(t);
 	const struct dt_row *r = &t->rows[t->sel[t->cur]];
 	const struct dt_fs *fs;
-	struct field f[1];
-	char line[256], name[16], about[160], err[256] = "";
-	int max;
+	struct field f[2];
+	char line[256], name[16], about[200], err[256] = "";
+	int max, same;
 
 	if (target(t, r, name, sizeof(name)) == -1) {
 		message(t, 1, "%s", "select a partition with a FAT or ext2 "
@@ -1813,17 +1814,33 @@ act_relabel(struct tui *t)
 		return;
 	}
 	snprintf(about, sizeof(about), "A new label for the %s filesystem, "
-	    "with no format: %d characters at most; empty: no label.",
-	    dt_fs_name(fs->kind), max);
+	    "with no format: %d characters at most; empty: no label. New %s: "
+	    "a random one.", dt_fs_name(fs->kind), max, fs->kind ==
+	    DT_FS_EXT2 ? "UUID" : "volume ID");
 	field_text(&f[0], "label", fs->label);
+	field_choice(&f[1], fs->kind == DT_FS_EXT2 ? "new UUID" :
+	    "new volume ID", noyes, 2, "no");
 	for (;;) {
-		if (!form(t, "relabel", about, f, 1, err[0] ? err : NULL))
+		if (!form(t, "relabel", about, f, 2, err[0] ? err : NULL))
 			return;
-		snprintf(line, sizeof(line), f[0].val[0] == '\0' ||
-		    strchr(f[0].val, ' ') != NULL ? "relabel %s label=\"%s\"" :
-		    "relabel %s label=%s", name, f[0].val);
+		/* The label as it is, and a new UUID: the uuid line only. */
+		same = strcmp(f[0].val, fs->label) == 0;
+		if (!same || f[1].cur == 0) {
+			snprintf(line, sizeof(line), f[0].val[0] == '\0' ||
+			    strchr(f[0].val, ' ') != NULL ?
+			    "relabel %s label=\"%s\"" : "relabel %s label=%s",
+			    name, f[0].val);
+			if (queue_line(t, line, err, sizeof(err)) == -1)
+				continue;
+		}
+		if (f[1].cur == 0)
+			return;
+		snprintf(line, sizeof(line), "uuid %s new", name);
 		if (queue_line(t, line, err, sizeof(err)) == 0)
 			return;
+		/* The relabel goes too: the form shows both again. */
+		if (!same)
+			undo(t);
 	}
 }
 

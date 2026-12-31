@@ -12,12 +12,12 @@ mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
    c     unux place: sectors 64 to 81983 (81920 sectors, 40.0M)   x
             x filesystem: fat32 of 39.4M, 301.0K used, 39.1M free x
             x label: "DATA"                                       x
+            x volume ID: 3232-3232                                x
             x                                                     x
             x - queued: new label                                 x
             x - letter i in the disklabel                         x
             x                                                     x
             mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq q: close qj
-
 
  queue (1): relabel gpt0 label=DATA                                     preview
  GPT 0: queued: new label; name "EFI"; letter i in the disklabel; label "DATA"

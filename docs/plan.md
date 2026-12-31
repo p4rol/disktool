@@ -2409,6 +2409,34 @@ files, the checks after, restore.
 
 No gate: the root tests are the proof, as in Phase 5.
 
+**Phase 12 as built, 2026-12-31.**
+
+- `e` has the field "new UUID" (ext2) or "new volume ID" (FAT), no or
+  yes. With the label as it is and yes, only `uuid PART new` goes in the
+  queue. With a new label too, relabel goes first and uuid after it.
+- uuid takes ext2 and FAT12, FAT16 and FAT32. It refuses ext3 and ext4
+  (D35), an ext2 with `metadata_csum` and no `metadata_csum_seed`, an
+  ext2 with `uninit_bg` (D30), and the other kinds. With no tune2fs or
+  mlabel, it says which package to install.
+- After the change, disktool reads the filesystem again: the same kind,
+  the same label, a UUID that is not the old one. It says "read back:
+  the UUID is X, and the label is as it was", and runs the check.
+- The info box shows "UUID:" for ext2 and "volume ID:" for FAT, and "a
+  new one (queued)" while uuid is in the queue.
+- The backup: FAT saves the ranges of relabel. ext2 saves the first 4K
+  and each copy of the superblock: with `sparse_super2`, the two groups
+  that it names; with `sparse_super`, groups 1 and the powers of 3, 5
+  and 7; with neither, one range that repeats. restore writes each piece
+  of a repeating range and reads it back.
+- The test images got a fixed FAT volume ID (makefs `volume_id`): with
+  none, makefs makes one from the time, and the info box screens changed
+  at each run.
+- Tests: unit test_uuid (the rules); FILE uuid-ext2, uuid-fat,
+  refuse-uuid-ffs; test_tui section 17; root test_uuid.sh (ext2 of
+  newfs_ext2fs and of mke2fs, FAT16, FAT32, with files: apply, restore,
+  restore.sh, refusals). make test, test_uuid, test_relabel, test_fat
+  and test_apply pass on the test VM.
+
 ### Phase 13: find lost partitions (1.4.0, 8 days)
 
 **What you see.** Key `L` (D31) on a disk, or `disktool find DISK`,

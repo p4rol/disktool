@@ -54,11 +54,14 @@ mk ffs2.img makefs -T 0 -t ffs -o version=2 -s 32m "$tmp/ffs2.img" \
     "$tmp/files"
 mk ffs1.img makefs -T 0 -t ffs -o version=1 -s 32m "$tmp/ffs1.img" \
     "$tmp/files"
-mk fat16.img makefs -T 0 -t msdos -o fat_type=16,volume_label=TESTFAT16 \
+# A fixed volume ID (1616-1616 and 3232-3232, in decimal): with none,
+# makefs makes one from the time.
+mk fat16.img makefs -T 0 -t msdos \
+    -o fat_type=16,volume_id=370546198,volume_label=TESTFAT16 \
     -s 32m "$tmp/fat16.img" "$tmp/files"
 mk fat32.img makefs -T 0 -t msdos \
-    -o fat_type=32,sectors_per_cluster=1,volume_label=EFISYS \
-    -s 40m "$tmp/fat32.img" "$tmp/files"
+    -o fat_type=32,sectors_per_cluster=1,volume_id=842150450 \
+    -o volume_label=EFISYS -s 40m "$tmp/fat32.img" "$tmp/files"
 mk ext2.img newfs_ext2fs -q -F -s 65536 -v testext "$tmp/ext2.img"
 
 # fat-too-small: the FAT32 size field (byte 36) one sector smaller.

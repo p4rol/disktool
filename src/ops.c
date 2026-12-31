@@ -229,6 +229,7 @@ static const struct {
 	{ "detach", DT_OP_DETACH, " " },
 	{ "relabel", DT_OP_RELABEL, " label " },
 	{ "duid", DT_OP_DUID, " fstab " },
+	{ "uuid", DT_OP_UUID, " " },
 };
 
 /* Operations on the whole disk: they name no partition. */
@@ -379,6 +380,13 @@ dt_op_parse(const char *line, struct dt_op *op, char *err, size_t esize)
 		return fail(err, esize, "\"%s\" is not a partition: give a "
 		    "letter a to p, or mbrN or gptN", words[1]);
 
+	/* uuid PART new: a new random one (Phase 12). */
+	if (op->kind == DT_OP_UUID) {
+		if (n < 3 || strcmp(words[2], "new") != 0)
+			return fail(err, esize, "%s", "uuid needs new: uuid PART "
+			    "new");
+		first = 3;
+	}
 	for (w = first; w < n; w++) {
 		if ((eq = strchr(words[w], '=')) == NULL ||
 		    eq == words[w] || (size_t)(eq - words[w]) >= sizeof(key))
@@ -2068,6 +2076,96 @@ op_relabel(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	return 0;
 }
 
+/*
+ * uuid (Phase 12): a new random UUID for an ext2 (tune2fs -U of
+ * e2fsprogs), or a new volume ID for a FAT (mlabel -n of mtools, D29).
+ * ext3 and ext4 get none (D35); an ext2 whose checksums use the UUID is
+ * refused (D30): tune2fs rewrites them all, more than a backup holds.
+ */
+static int
+op_uuid(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
+{
+	struct dt_part *p;
+	struct dt_fs *fs, *other = NULL;
+	const char *why;
+	int i, kind, *plan;
+
+	if (op->letter != 0) {
+		if (get_part(d, op, &p, err, esize) == -1)
+			return -1;
+		if ((why = in_use(p, 1)) != NULL)
+			return fail(err, esize, "%c %s", p->letter, why);
+		fs = &p->fs;
+		plan = &p->plan;
+		op->slot = op->letter - 'a';
+		op->off = p->off;
+		op->len = p->size;
+		if (p->origin == DT_FROM_OUTER)
+			other = &d->outerfs[p->outer];
+	} else {
+		if (get_outer(d, op, &i, err, esize) == -1)
+			return -1;
+		if (d->outer[i].openbsd)
+			return fail(err, esize, "%s", "the OpenBSD partition "
+			    "holds the disklabel: give its partitions a new "
+			    "UUID");
+		if (outer_free(d, i, "uuid", err, esize) == -1)
+			return -1;
+		fs = &d->outerfs[i];
+		plan = &d->outer[i].plan;
+		op->slot = i;
+		op->off = d->outer[i].start;
+		op->len = d->outer[i].size;
+		if ((p = outer_letter(d, i)) != NULL)
+			other = &p->fs;
+	}
+	kind = fs->kind;
+	switch (kind) {
+	case DT_FS_EXT2:
+	case DT_FS_FAT12:
+	case DT_FS_FAT16:
+	case DT_FS_FAT32:
+		break;
+	case DT_FS_NONE:
+		return fail(err, esize, "%s", "there is no filesystem to give "
+		    "a new UUID");
+	case DT_FS_EXT3:
+	case DT_FS_EXT4:
+		return fail(err, esize, "OpenBSD does not support %s, and "
+		    "disktool gives it no new UUID", dt_fs_name(kind));
+	default:
+		return fail(err, esize, "only ext2 and FAT get a new UUID; "
+		    "this is %s", dt_fs_name(kind));
+	}
+	if (kind == DT_FS_EXT2 && (fs->ext_rocompat & 0x400) &&
+	    !(fs->ext_incompat & 0x2000))
+		return fail(err, esize, "%s", "the ext2 has metadata_csum: its "
+		    "checksums use the UUID, and tune2fs would write each "
+		    "one again, more than a backup holds");
+	if (kind == DT_FS_EXT2 && (fs->ext_rocompat & 0x10))
+		return fail(err, esize, "%s", "the ext2 has uninit_bg: the "
+		    "checksum of each group descriptor uses the UUID, and "
+		    "tune2fs would write each one again");
+	/* An image gets its tables only: no tool runs on it. */
+	if (!d->image && kind == DT_FS_EXT2 && dt_tune2fs() == NULL)
+		return fail(err, esize, "%s", "a new UUID for ext2 needs "
+		    "tune2fs: install the e2fsprogs package");
+	if (!d->image && kind != DT_FS_EXT2 && dt_mlabel() == NULL)
+		return fail(err, esize, "%s", "a new volume ID for FAT needs "
+		    "mlabel: install the mtools package");
+	op->was_fs = kind;
+	dt_strlcpy(op->was, fs->uuid, sizeof(op->was));
+	/* mlabel -n takes the label away unless it is given again (U0). */
+	dt_strlcpy(op->vlabel, fs->label, sizeof(op->vlabel));
+	dt_strlcpy(fs->uuid, "new", sizeof(fs->uuid));
+	if (other != NULL && other->kind == kind)
+		dt_strlcpy(other->uuid, "new", sizeof(other->uuid));
+	*plan |= DT_PLAN_UUID;
+	if (op->letter == 0)
+		give_letter(d, op->slot, kind, op);
+	return 0;
+}
+
 static const char *base(const char *);
 
 /*
@@ -3580,6 +3678,9 @@ dt_op_apply(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	case DT_OP_RELABEL:
 		rc = op_relabel(d, op, err, esize);
 		break;
+	case DT_OP_UUID:
+		rc = op_uuid(d, op, err, esize);
+		break;
 	case DT_OP_DUID:
 		rc = op_duid(d, op, err, esize);
 		break;
@@ -4552,6 +4653,28 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 			n = step(out, n, max, "e2fsck -f -n %s", bdev);
 		else
 			n = step(out, n, max, "fsck_msdos -n %s", dev);
+		break;
+	case DT_OP_UUID:
+		if (op->letter == 0)
+			n = added_step(after, op, op->entry, out, n, max);
+		rdev(after, op->letter, op->entry, dev, sizeof(dev));
+		blockdev(dev, bdev, sizeof(bdev));
+		if (op->was_fs == DT_FS_EXT2) {
+			n = step(out, n, max, "%s", "save the superblock and each "
+			    "copy of it in the backup");
+			n = step(out, n, max, "tune2fs -U random %s", bdev);
+			n = step(out, n, max, "%s", "read the UUID back: a new "
+			    "one");
+			n = step(out, n, max, "e2fsck -f -n %s", bdev);
+		} else {
+			n = step(out, n, max, "%s", "save the sectors that hold "
+			    "the volume ID and the label in the backup");
+			n = step(out, n, max, "mlabel -i %s -n \"::%s\"", bdev,
+			    op->vlabel);
+			n = step(out, n, max, "%s", "read the volume ID back: a "
+			    "new one, with the label as it was");
+			n = step(out, n, max, "fsck_msdos -n %s", dev);
+		}
 		break;
 	case DT_OP_DUID:
 		n = step(out, n, max, "disklabel: duid %s to %s", op->was[0] !=

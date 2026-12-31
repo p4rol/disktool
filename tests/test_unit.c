@@ -1356,6 +1356,69 @@ test_relabel(void)
 }
 
 /*
+ * uuid (Phase 12): ext2 and FAT only, never ext3 or ext4 (D35), not with
+ * checksums that use the UUID (D30), not in use, the tool there.
+ */
+static void
+test_uuid(void)
+{
+	struct dt_disk *d = new_disk(100000, 0, 100000);
+	struct dt_op op;
+	char err[256];
+
+	add_part(d, 'a', 64, 20000, FS_MSDOS);
+	add_part(d, 'd', 20064, 20000, FS_EXT2FS);
+	add_part(d, 'e', 40064, 20000, FS_BSDFFS);
+	add_part(d, 'f', 60064, 20000, FS_EXT2FS);
+	d->part[0].fs.kind = DT_FS_FAT16;
+	dt_strlcpy(d->part[0].fs.label, "DATA", sizeof(d->part[0].fs.label));
+	dt_strlcpy(d->part[0].fs.uuid, "1234-ABCD", sizeof(d->part[0].fs.uuid));
+	d->part[3].fs.kind = DT_FS_EXT2;
+	d->part[4].fs.kind = DT_FS_FFS2;
+	d->part[5].fs.kind = DT_FS_EXT4;
+	d->image = 1;
+	dt_disk_check(d);
+	CHECK(dt_op_parse("uuid a new", &op, err, sizeof(err)) == 1 &&
+	    op.kind == DT_OP_UUID && op.letter == 'a');
+	CHECK(dt_op_parse("uuid a", &op, err, sizeof(err)) == -1 &&
+	    strstr(err, "uuid needs new") != NULL);
+	CHECK(dt_op_parse("uuid a new x=1", &op, err, sizeof(err)) == -1);
+	CHECK(try_op(d, "uuid a new", err, sizeof(err)) == 0);
+	CHECK(strcmp(d->part[0].fs.uuid, "new") == 0 &&
+	    strcmp(d->part[0].fs.label, "DATA") == 0 &&
+	    (d->part[0].plan & DT_PLAN_UUID));
+	CHECK(try_op(d, "uuid d new", err, sizeof(err)) == 0);
+	CHECK(try_op(d, "uuid e new", err, sizeof(err)) == -1 &&
+	    strstr(err, "only ext2 and FAT") != NULL);
+	CHECK(try_op(d, "uuid f new", err, sizeof(err)) == -1 &&
+	    strstr(err, "OpenBSD does not support ext4") != NULL);
+	d->part[5].fs.kind = DT_FS_EXT3;
+	CHECK(try_op(d, "uuid f new", err, sizeof(err)) == -1 &&
+	    strstr(err, "OpenBSD does not support ext3") != NULL);
+	/* D30: checksums that use the UUID; the seed keeps them as they are. */
+	d->part[5].fs.kind = DT_FS_EXT2;
+	d->part[5].fs.ext_rocompat = 0x400;
+	CHECK(try_op(d, "uuid f new", err, sizeof(err)) == -1 &&
+	    strstr(err, "metadata_csum") != NULL);
+	d->part[5].fs.ext_incompat = 0x2000;
+	CHECK(try_op(d, "uuid f new", err, sizeof(err)) == 0);
+	d->part[5].fs.ext_rocompat = 0x10;
+	d->part[5].fs.ext_incompat = 0;
+	CHECK(try_op(d, "uuid f new", err, sizeof(err)) == -1 &&
+	    strstr(err, "uninit_bg") != NULL);
+	/* Mounted: refused (rule 4). */
+	d->part[3].use = DT_USE_MOUNTED;
+	CHECK(try_op(d, "uuid d new", err, sizeof(err)) == -1 &&
+	    strstr(err, "is mounted") != NULL);
+	d->part[3].use = 0;
+	/* A disk, not an image: the tool must be there. */
+	d->image = 0;
+	CHECK(try_op(d, "uuid d new", err, sizeof(err)) == -1 &&
+	    strstr(err, "install the e2fsprogs package") != NULL);
+	free(d);
+}
+
+/*
  * duid (Phase 10): a new DUID is not 0 and not one of a disk of the
  * system, nothing of the disk is in use (D19), and the fstab rewrite
  * changes only the lines that name the disk by its DUID.
@@ -2838,6 +2901,7 @@ main(int argc, char *argv[])
 	test_queue_replay();
 	test_progress();
 	test_relabel();
+	test_uuid();
 	test_duid();
 	test_now();
 	test_watch();

@@ -140,6 +140,7 @@ needs_tools(const struct dt_disk *after, const struct dt_op *op)
 	case DT_OP_ATTACH:
 	case DT_OP_DETACH:
 	case DT_OP_RELABEL:
+	case DT_OP_UUID:
 		return 1;
 	case DT_OP_RESIZE:
 		return op->was_fs != DT_FS_NONE;
@@ -447,7 +448,46 @@ range_add(struct dt_backup *b, const char *file, uint64_t first,
 	dt_strlcpy(r->file, file, sizeof(r->file));
 	r->first = first;
 	r->count = count;
+	r->step = 0;
+	r->times = 1;
 	return 0;
+}
+
+/*
+ * A range that repeats: times pieces of count sectors from first, step
+ * sectors apart (the copies of an ext2 superblock with no sparse_super).
+ * The pieces that pass the end of the disk are left out.
+ */
+static int
+range_add_step(struct dt_backup *b, const char *file, uint64_t first,
+    uint64_t count, uint64_t step, uint64_t times)
+{
+	struct dt_range *r;
+
+	if (count == 0 || step < count || first >= b->nsect)
+		return 0;
+	if (times > (b->nsect - first + step - 1) / step)
+		times = (b->nsect - first + step - 1) / step;
+	while (times > 0 && first + (times - 1) * step + count > b->nsect)
+		times--;
+	if (times <= 1)
+		return range_add(b, file, first, count);
+	if (b->nrange >= DT_MAXRANGE || times > DT_MAXTIMES)
+		return -1;
+	r = &b->r[b->nrange++];
+	dt_strlcpy(r->file, file, sizeof(r->file));
+	r->first = first;
+	r->count = count;
+	r->step = step;
+	r->times = times;
+	return 0;
+}
+
+/* The sector of piece k of range r. */
+static uint64_t
+piece_at(const struct dt_range *r, uint64_t k)
+{
+	return r->first + k * r->step;
 }
 
 /*
@@ -503,6 +543,91 @@ label_ranges(const struct dt_src *s, uint64_t off, uint64_t len,
 	return range_add(b, name, first, count);
 }
 
+/*
+ * The sectors that tune2fs -U changes (spike U1): the first 4K of the
+ * filesystem, and each copy of the superblock, 1K at the start of a block
+ * group. With sparse_super the copies are in groups 1 and the powers of
+ * 3, 5 and 7; with sparse_super2 in the two groups that the superblock
+ * names; with neither, in each group, at the same distance: one range
+ * that repeats. For a FAT, mlabel -n changes what relabel does (U0).
+ */
+static int
+uuid_ranges(const struct dt_src *s, uint64_t off, uint64_t len, int kind,
+    struct dt_backup *b)
+{
+	const uint64_t pow[3] = { 3, 5, 7 };
+	uint8_t *buf, *sb;
+	uint64_t bsize, blocks, first, bpg, groups, g, byte, at, count, step;
+	uint32_t compat, rocompat, incompat;
+	char name[40];
+	int i, rc = 0;
+
+	if (kind != DT_FS_EXT2)
+		return label_ranges(s, off, len, b);
+	count = (4096 + s->secsize - 1) / s->secsize;
+	snprintf(name, sizeof(name), "fs-%llu.bin", (unsigned long long)off);
+	if (range_add(b, name, off, count < len ? count : len) == -1)
+		return -1;
+	if ((buf = malloc(s->secsize > 4096 ? s->secsize : 4096)) == NULL)
+		return -1;
+	if (dt_read(s, off, 4096 / s->secsize ? 4096 / s->secsize : 1,
+	    buf) == -1 || dt_le16(buf + 1024 + 56) != 0xef53) {
+		free(buf);
+		return 0;
+	}
+	sb = buf + 1024;
+	bsize = 1024ULL << (dt_le32(sb + 24) > 6 ? 0 : dt_le32(sb + 24));
+	blocks = dt_le32(sb + 4);
+	first = dt_le32(sb + 20);
+	bpg = dt_le32(sb + 32);
+	compat = dt_le32(sb + 92);
+	incompat = dt_le32(sb + 96);
+	rocompat = dt_le32(sb + 100);
+	if (incompat & 0x80)
+		blocks |= (uint64_t)dt_le32(sb + 0x150) << 32;
+	free(buf);
+	if (bpg == 0 || blocks <= first)
+		return 0;
+	groups = (blocks - first + bpg - 1) / bpg;
+	/* The copy in group g: byte (first + g * bpg) * bsize. */
+#define COPY_AT(g)	(((first + (g) * bpg) * bsize))
+#define ADD_COPY(g) do {						\
+	byte = COPY_AT(g);						\
+	at = off + byte / s->secsize;					\
+	count = (byte % s->secsize + 1024 + s->secsize - 1) / s->secsize;	\
+	snprintf(name, sizeof(name), "sb-%llu.bin", (unsigned long long)at); \
+	if (at + count <= off + len && range_add(b, name, at, count) == -1) \
+		rc = -1;						\
+} while (0)
+	if (compat & 0x200) {			/* sparse_super2 */
+		for (i = 0; i < 2; i++) {
+			g = dt_le32(sb + 0x24c + 4 * i);
+			if (g > 0 && g < groups)
+				ADD_COPY(g);
+		}
+	} else if (rocompat & 0x1) {		/* sparse_super */
+		if (groups > 1)
+			ADD_COPY(1);
+		for (i = 0; i < 3; i++)
+			for (g = pow[i]; g < groups; g *= pow[i])
+				ADD_COPY(g);
+	} else if (groups > 1) {
+		byte = COPY_AT(1);
+		at = off + byte / s->secsize;
+		count = (byte % s->secsize + 1024 + s->secsize - 1) /
+		    s->secsize;
+		step = bpg * bsize / s->secsize;
+		snprintf(name, sizeof(name), "sb-%llu-copies.bin",
+		    (unsigned long long)at);
+		if (step * s->secsize != bpg * bsize || range_add_step(b, name,
+		    at, count, step, groups - 1) == -1)
+			rc = -1;
+	}
+#undef ADD_COPY
+#undef COPY_AT
+	return rc;
+}
+
 /* The sectors that the tables of d take. */
 static void
 ranges_of(const struct dt_disk *d, struct dt_backup *b)
@@ -554,7 +679,7 @@ write_script(const struct dt_run *r, const struct dt_backup *b,
     const char *stamp, int has_text)
 {
 	char *s;
-	size_t n = 0, size = 8192;
+	size_t n = 0, size = 32768;
 	int i, rc;
 
 	if ((s = malloc(size)) == NULL)
@@ -586,10 +711,24 @@ write_script(const struct dt_run *r, const struct dt_backup *b,
 	    "(%llu sectors of %u bytes)\" >&2\n\texit 1\nfi\n",
 	    (unsigned long long)b->nsect, b->secsize);
 	/* The backup GPT first, the MBR and label last (plan, 5.2). */
-	for (i = b->nrange - 1; i >= 0; i--)
-		ADD("dd if=%s of=\"$dev\" bs=%u seek=%llu conv=notrunc "
+	for (i = b->nrange - 1; i >= 0; i--) {
+		if (b->r[i].times <= 1) {
+			ADD("dd if=%s of=\"$dev\" bs=%u seek=%llu conv=notrunc "
+			    "2>/dev/null\n", b->r[i].file, b->secsize,
+			    (unsigned long long)b->r[i].first);
+			continue;
+		}
+		ADD("i=0\nwhile [ $i -lt %llu ]; do\n", (unsigned long long)
+		    b->r[i].times);
+		ADD("\tdd if=%s of=\"$dev\" bs=%u skip=$((i * %llu)) "
+		    "seek=$((%llu + i * %llu)) count=%llu conv=notrunc "
 		    "2>/dev/null\n", b->r[i].file, b->secsize,
-		    (unsigned long long)b->r[i].first);
+		    (unsigned long long)b->r[i].count,
+		    (unsigned long long)b->r[i].first,
+		    (unsigned long long)b->r[i].step,
+		    (unsigned long long)b->r[i].count);
+		ADD("\ti=$((i + 1))\ndone\n");
+	}
 	if (!b->image && has_text)
 		ADD("disklabel -R \"$disk\" label.txt\n");
 	else if (!b->image)
@@ -615,6 +754,7 @@ save_backup(struct dt_run *r, const struct dt_src *s, struct dt_backup *b,
 	struct tm tm;
 	time_t now;
 	uint8_t *buf;
+	uint64_t piece, t;
 	size_t n;
 	int i, k;
 
@@ -653,16 +793,22 @@ save_backup(struct dt_run *r, const struct dt_src *s, struct dt_backup *b,
 		return fail(err, esize, "%s: no free name", r->backups);
 	}
 	for (i = 0; i < b->nrange; i++) {
-		if ((buf = malloc(b->r[i].count * b->secsize)) == NULL)
+		piece = b->r[i].count * b->secsize;
+		if ((buf = malloc(piece * b->r[i].times)) == NULL)
 			return fail(err, esize, "%s", "out of memory");
-		if (dt_read(s, b->r[i].first, b->r[i].count, buf) == -1 ||
-		    write_file(r->dir, b->r[i].file, buf, b->r[i].count *
-		    b->secsize, 0600) == -1) {
+		for (t = 0; t < b->r[i].times; t++)
+			if (dt_read(s, piece_at(&b->r[i], t), b->r[i].count,
+			    buf + t * piece) == -1)
+				break;
+		if (t < b->r[i].times || write_file(r->dir, b->r[i].file,
+		    buf, piece * b->r[i].times, 0600) == -1) {
 			free(buf);
 			return fail(err, esize, "backup of sectors %llu to %llu "
-			    "in %s: %s", (unsigned long long)b->r[i].first,
-			    (unsigned long long)(b->r[i].first +
-			    b->r[i].count - 1), r->dir, strerror(errno));
+			    "in %s: %s", (unsigned long long)piece_at(&b->r[i],
+			    t < b->r[i].times ? t : 0),
+			    (unsigned long long)(piece_at(&b->r[i],
+			    t < b->r[i].times ? t : 0) + b->r[i].count - 1),
+			    r->dir, strerror(errno));
 		}
 		free(buf);
 	}
@@ -681,10 +827,17 @@ save_backup(struct dt_run *r, const struct dt_src *s, struct dt_backup *b,
 	    " %s\ndisk %s\nimage %d\nsecsize %u\nsectors %llu\nduid %s\n",
 	    DT_VERSION, b->disk, why, date, b->disk, b->image, b->secsize,
 	    (unsigned long long)b->nsect, b->duid[0] != '\0' ? b->duid : "-");
-	for (i = 0; i < b->nrange && n < 16384; i++)
-		n += (size_t)snprintf(text + n, 16384 - n, "range %s %llu %llu\n",
+	for (i = 0; i < b->nrange && n < 16384; i++) {
+		n += (size_t)snprintf(text + n, 16384 - n, "range %s %llu %llu",
 		    b->r[i].file, (unsigned long long)b->r[i].first,
 		    (unsigned long long)b->r[i].count);
+		if (n < 16384 && b->r[i].times > 1)
+			n += (size_t)snprintf(text + n, 16384 - n, " %llu %llu",
+			    (unsigned long long)b->r[i].step,
+			    (unsigned long long)b->r[i].times);
+		if (n < 16384)
+			n += (size_t)snprintf(text + n, 16384 - n, "\n");
+	}
 	if (n >= 16384 || write_file(r->dir, "sectors", text, n, 0600) ==
 	    -1 || write_script(r, b, date, l != NULL) == -1) {
 		free(text);
@@ -751,8 +904,10 @@ backup_queue(struct dt_run *r, const struct dt_src *s,
 		if (dt_op_apply(cur, &op, why, sizeof(why)) == -1)
 			break;
 		ranges_of(cur, &b);
-		if (op.kind == DT_OP_RELABEL &&
-		    label_ranges(s, op.off, op.len, &b) == -1) {
+		if ((op.kind == DT_OP_RELABEL &&
+		    label_ranges(s, op.off, op.len, &b) == -1) ||
+		    (op.kind == DT_OP_UUID && uuid_ranges(s, op.off, op.len,
+		    op.was_fs, &b) == -1)) {
 			free(cur);
 			return fail(err, esize, "%s: the backup has room for %d "
 			    "pieces of the disk, and the queue needs more",
@@ -999,6 +1154,35 @@ dt_e2label(void)
 	if (!known) {
 		known = 1;
 		path = e2fsprogs(DT_E2LABEL);
+	}
+	return path;
+}
+
+/* tune2fs of e2fsprogs and mlabel of mtools, for uuid (Phase 12). */
+const char *
+dt_tune2fs(void)
+{
+	static const char *path;
+	static int known;
+
+	if (!known) {
+		known = 1;
+		path = e2fsprogs(DT_TUNE2FS);
+	}
+	return path;
+}
+
+const char *
+dt_mlabel(void)
+{
+	static const char *path;
+	static int known;
+	const char *e = getenv("DISKTOOL_MTOOLS");
+
+	if (!known) {
+		known = 1;
+		path = e != NULL && strcmp(e, "none") == 0 ? NULL :
+		    access(DT_MLABEL, X_OK) == 0 ? DT_MLABEL : NULL;
 	}
 	return path;
 }
@@ -1646,6 +1830,64 @@ relabel_fs(const struct dt_src *s, const char *disk, int letter,
 	return check_fs(s, disk, letter, off, len, kind, 0, err, esize);
 }
 
+/*
+ * uuid (Phase 12): tune2fs -U random, or mlabel -n with the label that
+ * the filesystem has (U0: with none, mlabel takes the label away), on the
+ * block device. Then the UUID read back: a new one, with the same label,
+ * and a check that writes nothing.
+ */
+static int
+uuid_fs(const struct dt_src *s, const char *disk, int letter, uint64_t off,
+    uint64_t len, int kind, char *err, size_t esize)
+{
+	struct dt_fs was, fs;
+	char dev[64], vol[48], *argv[8];
+	int n = 0;
+
+	snprintf(dev, sizeof(dev), "/dev/%s%c", disk, letter);
+	memset(&was, 0, sizeof(was));
+	dt_fs_probe(s, off, len, &was);
+	if (kind == DT_FS_EXT2) {
+		if ((argv[n++] = (char *)(uintptr_t)dt_tune2fs()) == NULL)
+			return fail(err, esize, "%s is not installed",
+			    DT_TUNE2FS);
+		argv[n++] = "-U";
+		argv[n++] = "random";
+	} else {
+		if ((argv[n++] = (char *)(uintptr_t)dt_mlabel()) == NULL)
+			return fail(err, esize, "%s is not installed",
+			    DT_MLABEL);
+		/* mtools checks the geometry of a disk; a partition has none. */
+		setenv("MTOOLS_SKIP_CHECK", "1", 1);
+		snprintf(vol, sizeof(vol), "::%s", was.label);
+		argv[n++] = "-i";
+		argv[n++] = dev;
+		argv[n++] = "-n";
+		argv[n++] = vol;
+	}
+	if (kind == DT_FS_EXT2)
+		argv[n++] = dev;
+	argv[n] = NULL;
+	if (run(argv, err, esize) == -1)
+		return -1;
+	memset(&fs, 0, sizeof(fs));
+	dt_fs_probe(s, off, len, &fs);
+	if (fs.kind != kind)
+		return fail(err, esize, "the superblock shows %s, not %s",
+		    fs.kind == DT_FS_NONE ? "no filesystem" :
+		    dt_fs_name(fs.kind), dt_fs_name(kind));
+	if (fs.uuid[0] == '\0' || strcmp(fs.uuid, was.uuid) == 0)
+		return fail(err, esize, "the %s is still %s", kind ==
+		    DT_FS_EXT2 ? "UUID" : "volume ID", fs.uuid[0] != '\0' ?
+		    fs.uuid : "none");
+	if (strcmp(fs.label, was.label) != 0)
+		return fail(err, esize, "the label reads \"%s\", not \"%s\"",
+		    fs.label, was.label);
+	printf("   read back: the %s is %s, and the label is as it was\n",
+	    kind == DT_FS_EXT2 ? "UUID" : "volume ID", fs.uuid);
+	return check_fs(s, disk, letter, off, len, kind, 0, err, esize);
+}
+
 /* Resize (plan, section 5.4). */
 
 /* The letter of the device that a resize works on, in d. */
@@ -2136,6 +2378,13 @@ tool_steps(struct dt_run *r, const struct dt_src *s, const struct dt_disk *d,
 			return -1;
 		return relabel_fs(s, d->name, letter, op->off, op->len,
 		    op->was_fs, op->vlabel, err, esize);
+	case DT_OP_UUID:
+		if (p != NULL)
+			letter = p->letter;
+		else if (entry_letter(s, d, o, &letter, err, esize) == -1)
+			return -1;
+		return uuid_fs(s, d->name, letter, op->off, op->len,
+		    op->was_fs, err, esize);
 	case DT_OP_RESIZE:
 		return resize_after(s, d, op, err, esize);
 	case DT_OP_AUTO:
@@ -2998,9 +3247,9 @@ int
 dt_backup_read(const char *dir, struct dt_backup *b, char *err, size_t esize)
 {
 	char path[PATH_MAX], line[512], file[64];
-	unsigned long long first, count, v;
+	unsigned long long first, count, step, times, v;
 	FILE *f;
-	int lineno = 0, rc = 0;
+	int lineno = 0, rc = 0, k;
 
 	memset(b, 0, sizeof(*b));
 	snprintf(path, sizeof(path), "%s/sectors", dir);
@@ -3023,13 +3272,17 @@ dt_backup_read(const char *dir, struct dt_backup *b, char *err, size_t esize)
 		else if (strncmp(line, "duid ", 5) == 0)
 			dt_strlcpy(b->duid, strcmp(line + 5, "-") == 0 ? "" :
 			    line + 5, sizeof(b->duid));
-		else if (sscanf(line, "range %63s %llu %llu", file, &first,
-		    &count) == 3 && safe_file(file) && count > 0 &&
-		    count <= 1024 && b->nrange < DT_MAXRANGE) {
+		else if ((k = sscanf(line, "range %63s %llu %llu %llu %llu",
+		    file, &first, &count, &step, &times)) >= 3 && k != 4 &&
+		    safe_file(file) && count > 0 && count <= 1024 &&
+		    b->nrange < DT_MAXRANGE && (k == 3 || (times >= 2 &&
+		    times <= DT_MAXTIMES && step >= count))) {
 			dt_strlcpy(b->r[b->nrange].file, file,
 			    sizeof(b->r[0].file));
 			b->r[b->nrange].first = first;
 			b->r[b->nrange].count = count;
+			b->r[b->nrange].step = k == 3 ? 0 : step;
+			b->r[b->nrange].times = k == 3 ? 1 : times;
 			b->nrange++;
 		} else
 			rc = fail(err, esize, "%s:%d: not understood", path,
@@ -3056,6 +3309,7 @@ dt_restore(struct dt_run *r, const struct dt_backup *b, const char *dir,
 	struct disklabel l;
 	char path[PATH_MAX], err[512];
 	uint8_t *buf, *chk;
+	uint64_t piece, t, at;
 	ssize_t len;
 	int i, fd, rc = -1;
 
@@ -3080,9 +3334,10 @@ dt_restore(struct dt_run *r, const struct dt_backup *b, const char *dir,
 		return -1;
 	}
 	for (i = b->nrange - 1; i >= 0; i--) {
-		len = (ssize_t)(b->r[i].count * b->secsize);
+		piece = b->r[i].count * b->secsize;
+		len = (ssize_t)(piece * b->r[i].times);
 		if ((buf = malloc((size_t)len)) == NULL ||
-		    (chk = malloc((size_t)len)) == NULL) {
+		    (chk = malloc((size_t)piece)) == NULL) {
 			free(buf);
 			snprintf(err, sizeof(err), "%s", "out of memory");
 			goto out;
@@ -3099,33 +3354,41 @@ dt_restore(struct dt_run *r, const struct dt_backup *b, const char *dir,
 			goto out;
 		}
 		close(fd);
-		if (dt_write(&s, b->r[i].first, b->r[i].count, buf) == -1 ||
-		    fsync(s.fd) == -1 ||
-		    dt_read(&s, b->r[i].first, b->r[i].count, chk) == -1) {
-			snprintf(err, sizeof(err), "%s: sectors %llu to %llu "
-			    "cannot be written", d->name,
-			    (unsigned long long)b->r[i].first,
-			    (unsigned long long)(b->r[i].first +
-			    b->r[i].count - 1));
-			free(buf);
-			free(chk);
-			goto out;
+		for (t = 0; t < b->r[i].times; t++) {
+			at = piece_at(&b->r[i], t);
+			if (dt_write(&s, at, b->r[i].count, buf + t * piece) ==
+			    -1 || fsync(s.fd) == -1 ||
+			    dt_read(&s, at, b->r[i].count, chk) == -1) {
+				snprintf(err, sizeof(err), "%s: sectors %llu to "
+				    "%llu cannot be written", d->name,
+				    (unsigned long long)at, (unsigned long long)
+				    (at + b->r[i].count - 1));
+				break;
+			}
+			if (memcmp(buf + t * piece, chk, (size_t)piece) != 0) {
+				snprintf(err, sizeof(err), "read back: sectors "
+				    "%llu to %llu are not as in %s: stop",
+				    (unsigned long long)at, (unsigned long long)
+				    (at + b->r[i].count - 1), b->r[i].file);
+				break;
+			}
 		}
-		if (memcmp(buf, chk, (size_t)len) != 0) {
-			snprintf(err, sizeof(err), "read back: sectors %llu to "
-			    "%llu are not as in %s: stop",
-			    (unsigned long long)b->r[i].first,
-			    (unsigned long long)(b->r[i].first +
-			    b->r[i].count - 1), b->r[i].file);
-			free(buf);
-			free(chk);
-			goto out;
-		}
-		printf("   wrote %s back to sectors %llu to %llu\n",
-		    b->r[i].file, (unsigned long long)b->r[i].first,
-		    (unsigned long long)(b->r[i].first + b->r[i].count - 1));
 		free(buf);
 		free(chk);
+		if (t < b->r[i].times)
+			goto out;
+		if (b->r[i].times > 1)
+			printf("   wrote %s back to %llu pieces of %llu sectors, "
+			    "from sector %llu, every %llu sectors\n",
+			    b->r[i].file, (unsigned long long)b->r[i].times,
+			    (unsigned long long)b->r[i].count,
+			    (unsigned long long)b->r[i].first,
+			    (unsigned long long)b->r[i].step);
+		else
+			printf("   wrote %s back to sectors %llu to %llu\n",
+			    b->r[i].file, (unsigned long long)b->r[i].first,
+			    (unsigned long long)(b->r[i].first +
+			    b->r[i].count - 1));
 	}
 	if (dt_reload(&s, err, sizeof(err)) == -1)
 		goto out;

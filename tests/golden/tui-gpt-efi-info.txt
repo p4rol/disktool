@@ -4,13 +4,13 @@ x EFISYxa   x                                                                  x
 mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
  Part    Type          FS    Mount         Size    Used    Free Notes
  disk                                    512.0M                 GPT
- GPT 0   EFI System    fat32              40.0M  301.0K   39.1M letter i
- GPT 1   Opelq partition i qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkklabel
-   i     MSDx                                                     xm GPT 0
-   a     4.2x fstype: MSDOS                                       x
-   free     x place: sectors 64 to 81983 (81920 sectors, 40.0M)   x
-   c     unux filesystem: fat32 of 39.4M, 301.0K used, 39.1M free x
-            x label: "EFISYS"                                     x
+ GPT 0   EFIlq partition i qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkter i
+ GPT 1   Opex                                                     xklabel
+   i     MSDx fstype: MSDOS                                       xm GPT 0
+   a     4.2x place: sectors 64 to 81983 (81920 sectors, 40.0M)   x
+   free     x filesystem: fat32 of 39.4M, 301.0K used, 39.1M free x
+   c     unux label: "EFISYS"                                     x
+            x volume ID: 3232-3232                                x
             x                                                     x
             x - from GPT 0                                        x
             x                                                     x

@@ -1,0 +1,3 @@
+# image: mbr-basic
+# uuid (Phase 12): a new UUID for the ext2 on e, with tune2fs -U.
+uuid e new

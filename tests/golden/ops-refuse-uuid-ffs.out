@@ -1,0 +1,2 @@
+disktool: refuse-uuid-ffs.ops:3: uuid a new: only ext2 and FAT get a new UUID; this is ffs2
+exit 1

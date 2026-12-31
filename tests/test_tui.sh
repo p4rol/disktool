@@ -420,7 +420,19 @@ keys Down Down Down Right Right Right Right Right Enter
 check start-queued
 keys q y
 
-# 17. With no terminal, disktool says so and stops.
+# 17. A new volume ID (Phase 12): the e form has a field for it; with the
+# label as it is, only the uuid line goes in the queue, and the info box
+# of the row says that a new one is queued.
+start 80 24 screen-256color en_US.UTF-8 -f "gpt-efi.img"
+keys Down e
+check uuid-form
+keys Down Right Enter
+check uuid-queued
+keys Enter
+check uuid-info
+keys q q y
+
+# 18. With no terminal, disktool says so and stops.
 n=$((n + 1))
 if ./disktool -f "$I/gpt-efi.img" </dev/null >"$tmp/notty.out" 2>&1 ||
     ! grep -q 'needs a terminal' "$tmp/notty.out"; then

@@ -497,6 +497,8 @@ lock_down(const struct dt_run *r, const char *extra, char *const *reads,
 	(void)dt_resize2fs();
 	(void)dt_e2label();
 	(void)dt_fatlabel();
+	(void)dt_tune2fs();
+	(void)dt_mlabel();
 	/* unveil(2) covers what is in a folder only when it exists. */
 	if (mkdir(r->backups, 0700) == -1 && errno != EEXIST)
 		err(1, "%s", r->backups);
@@ -522,6 +524,8 @@ lock_down(const struct dt_run *r, const char *extra, char *const *reads,
 	    (dt_resize2fs() != NULL && unveil(dt_resize2fs(), "x") == -1) ||
 	    (dt_e2label() != NULL && unveil(dt_e2label(), "x") == -1) ||
 	    (dt_fatlabel() != NULL && unveil(dt_fatlabel(), "x") == -1) ||
+	    (dt_tune2fs() != NULL && unveil(dt_tune2fs(), "x") == -1) ||
+	    (dt_mlabel() != NULL && unveil(dt_mlabel(), "x") == -1) ||
 	    unveil(r->backups, "rwc") == -1 ||
 	    unveil(r->fstab, "rwc") == -1 || unveil(tmp, "rwc") == -1 ||
 	    (r->target[0] == '/' && strncmp(r->target, "/dev/", 5) != 0 &&
@@ -549,6 +553,8 @@ tui_unveil(const struct sources *s)
 	(void)dt_resize2fs();
 	(void)dt_e2label();
 	(void)dt_fatlabel();
+	(void)dt_tune2fs();
+	(void)dt_mlabel();
 	/*
 	 * installboot "rx", not "x": the check of Apply (boot_files) runs
 	 * after this unveil, and access(2) fails on a path that is "x" only.
@@ -561,7 +567,9 @@ tui_unveil(const struct sources *s)
 	    (dt_e2fsck() != NULL && unveil(dt_e2fsck(), "x") == -1) ||
 	    (dt_resize2fs() != NULL && unveil(dt_resize2fs(), "x") == -1) ||
 	    (dt_e2label() != NULL && unveil(dt_e2label(), "x") == -1) ||
-	    (dt_fatlabel() != NULL && unveil(dt_fatlabel(), "x") == -1))
+	    (dt_fatlabel() != NULL && unveil(dt_fatlabel(), "x") == -1) ||
+	    (dt_tune2fs() != NULL && unveil(dt_tune2fs(), "x") == -1) ||
+	    (dt_mlabel() != NULL && unveil(dt_mlabel(), "x") == -1))
 		goto bad;
 	for (i = 0; i < s->n; i++) {
 		dt_strlcpy(d->name, s->src[i].name, sizeof(d->name));
@@ -721,6 +729,8 @@ cmd_apply(int argc, char *argv[])
 	(void)dt_resize2fs();	/* resize of ext2 needs it */
 	(void)dt_e2label();	/* and relabel these */
 	(void)dt_fatlabel();
+	(void)dt_tune2fs();
+	(void)dt_mlabel();
 	if (pledge(nflag ? "stdio": "stdio rpath wpath cpath proc exec vminfo "
 	    "disklabel unveil", NULL) == -1)
 		err(1, "pledge");
@@ -836,9 +846,18 @@ cmd_restore(int argc, char *argv[])
 	printf("The backup in %s holds these sectors of %s:\n", argv[1],
 	    b.disk);
 	for (i = 0; i < b.nrange; i++)
-		printf("  %s: sectors %llu to %llu\n", b.r[i].file,
-		    (unsigned long long)b.r[i].first,
-		    (unsigned long long)(b.r[i].first + b.r[i].count - 1));
+		if (b.r[i].times > 1)
+			printf("  %s: %llu pieces of %llu sectors, from sector "
+			    "%llu, every %llu sectors\n", b.r[i].file,
+			    (unsigned long long)b.r[i].times,
+			    (unsigned long long)b.r[i].count,
+			    (unsigned long long)b.r[i].first,
+			    (unsigned long long)b.r[i].step);
+		else
+			printf("  %s: sectors %llu to %llu\n", b.r[i].file,
+			    (unsigned long long)b.r[i].first,
+			    (unsigned long long)(b.r[i].first + b.r[i].count -
+			    1));
 	printf("\nThe disk now:\n\n");
 	dt_show(d, 0);
 	dt_run_init(&run, d);

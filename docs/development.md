@@ -174,6 +174,7 @@ spare disk of the VM that they name; never the disk of `/`.
 | `tests/root/test_relabel.sh` | Relabel of FAT16, FAT32 and ext2 with files; restore; refusals. |
 | `tests/root/test_duid.sh` | A new DUID: disklabel, `hw.disknames` and fstab; restore; refusals. |
 | `tests/root/test_mount.sh` | Mount and unmount from the screen, in tmux(1): busy, read-only, swap. |
+| `tests/root/test_uuid.sh` | A new UUID for ext2 of newfs_ext2fs and of mke2fs, and a new volume ID for FAT16 and FAT32, with files: each copy of the superblock; restore and restore.sh; refusals. |
 | `tests/root/test_hotplug.sh` | Disks plugged in and unplugged under the screen, in tmux(1): new tabs, unplugged queues, the same disk and a different disk back. |
 
 Each bug that is fixed gets a test that fails without the fix.

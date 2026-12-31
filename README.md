@@ -62,7 +62,7 @@ The keys:
 | `d`, `f`, `c` | Delete, format, check. |
 | `r`, `v`, `y` | Resize, move, copy. |
 | `t`, `m`, `s` | Type and flags, mount point, softraid. On the disk row, `t` gives a new DUID. |
-| `e` | A new label for a FAT or ext2 filesystem. |
+| `e` | A new label for a FAT or ext2 filesystem, and a new UUID or volume ID. |
 | `o` | Mount or unmount now, or swap on or off. Only when the queue of the disk is empty. |
 | `u`, `p` | Undo; the disk as it is now. |
 | `ctrl-r` | Read the disks again. Each queue is checked again. |
@@ -121,6 +121,7 @@ A FILE holds one operation on each line, as the screen makes them:
 | `format` | A new filesystem. |
 | `duid` | A new DUID for the disk, at random or typed; the lines of `/etc/fstab` follow it. |
 | `relabel` | A new label for a FAT or ext2 filesystem, with no format (with `fatlabel` or `e2label` from the ports). |
+| `uuid` | A new UUID for an ext2, or a new volume ID for a FAT (with `tune2fs` or `mlabel` from the ports). |
 | `check` | Checks the filesystem, and repairs it if you ask. |
 | `resize` | A new size; the start stays. |
 | `gpt-fix-end` | Moves the backup GPT to the end of a disk that has grown. |

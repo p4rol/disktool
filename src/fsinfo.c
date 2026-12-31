@@ -159,7 +159,14 @@ probe_ext2(const uint8_t *b, uint64_t bytes, struct dt_fs *fs)
 		fs->kind = DT_FS_EXT3;
 	else
 		fs->kind = DT_FS_EXT2;
+	fs->ext_compat = compat;
+	fs->ext_incompat = incompat;
+	fs->ext_rocompat = dt_le32(sb + 100);
 	copy_label(fs->label, sizeof(fs->label), sb + 120, 16);
+	snprintf(fs->uuid, sizeof(fs->uuid), "%02x%02x%02x%02x-%02x%02x-"
+	    "%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x", sb[104], sb[105],
+	    sb[106], sb[107], sb[108], sb[109], sb[110], sb[111], sb[112],
+	    sb[113], sb[114], sb[115], sb[116], sb[117], sb[118], sb[119]);
 	if (log > 6 || blocks == 0 || nfree > blocks) {
 		snprintf(fs->problem, sizeof(fs->problem),
 		    "the superblock is damaged");
@@ -236,10 +243,16 @@ probe_fat(const struct dt_src *src, uint64_t start, const uint8_t *b,
 		fs->kind = DT_FS_FAT32;
 		bits = 32;
 	}
-	if (fs->kind == DT_FS_FAT32 && b[66] == 0x29)
+	/* The volume ID is the serial number of the extended boot record. */
+	if (fs->kind == DT_FS_FAT32 && b[66] == 0x29) {
 		copy_label(fs->label, sizeof(fs->label), b + 71, 11);
-	else if (fs->kind != DT_FS_FAT32 && b[38] == 0x29)
+		snprintf(fs->uuid, sizeof(fs->uuid), "%04X-%04X",
+		    dt_le16(b + 69), dt_le16(b + 67));
+	} else if (fs->kind != DT_FS_FAT32 && b[38] == 0x29) {
 		copy_label(fs->label, sizeof(fs->label), b + 43, 11);
+		snprintf(fs->uuid, sizeof(fs->uuid), "%04X-%04X",
+		    dt_le16(b + 41), dt_le16(b + 39));
+	}
 	if (strcmp(fs->label, "NO NAME") == 0)
 		fs->label[0] = '\0';
 

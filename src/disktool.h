@@ -77,7 +77,12 @@ struct dt_fs {
 	uint64_t	 size;		/* bytes */
 	uint64_t	 free;		/* bytes */
 	char		 label[64];
+	char		 uuid[40];	/* ext2 UUID, FAT volume ID; "" if none */
 	char		 problem[96];	/* a fault seen in the superblock */
+	/* ext2: the feature flags of the superblock. */
+	uint32_t	 ext_compat;
+	uint32_t	 ext_incompat;
+	uint32_t	 ext_rocompat;
 	/* FFS: the geometry that growfs works with (0: not known). */
 	uint64_t	 ffs_frags;	/* fs_size */
 	uint32_t	 ffs_fsize;
@@ -141,6 +146,7 @@ enum dt_origin { DT_OWN, DT_FROM_OUTER, DT_STALE };
 #define DT_PLAN_ATTACH	0x200	/* its softraid volume is attached */
 #define DT_PLAN_DETACH	0x400	/* its softraid volume is detached */
 #define DT_PLAN_RELABEL	0x800	/* a new label for its filesystem */
+#define DT_PLAN_UUID	0x1000	/* a new UUID or volume ID */
 
 /* Issues found in the layout. */
 #define DT_ISS_OVERLAP	0x01	/* overlaps another partition */
@@ -384,7 +390,7 @@ enum dt_opkind {
 	DT_OP_MOUNT, DT_OP_FORMAT, DT_OP_CHECK, DT_OP_RESIZE, DT_OP_FIXEND,
 	DT_OP_AREA, DT_OP_MOVE, DT_OP_COPY, DT_OP_AUTO, DT_OP_INSTALLBOOT,
 	DT_OP_SOFTRAID, DT_OP_ATTACH, DT_OP_DETACH, DT_OP_RELABEL,
-	DT_OP_DUID
+	DT_OP_DUID, DT_OP_UUID
 };
 
 /* A chunk of a softraid operation: on the disk of the queue, or not. */
@@ -536,10 +542,14 @@ int		 dt_auto_layout(const struct dt_disk *, uint64_t,
 #define DT_RESIZE2FS	"/usr/local/sbin/resize2fs"
 #define DT_E2LABEL	"/usr/local/sbin/e2label"
 #define DT_FATLABEL	"/usr/local/sbin/fatlabel"
+#define DT_TUNE2FS	"/usr/local/sbin/tune2fs"
+#define DT_MLABEL	"/usr/local/bin/mlabel"
 const char	*dt_e2fsck(void);
 const char	*dt_resize2fs(void);
 const char	*dt_e2label(void);
 const char	*dt_fatlabel(void);
+const char	*dt_tune2fs(void);
+const char	*dt_mlabel(void);
 int		 dt_mount_now(const struct dt_disk *, const struct dt_part *,
 		    const char *, int, char *, size_t);
 int		 dt_umount_now(const struct dt_part *, char *, size_t);
@@ -563,11 +573,19 @@ int		 dt_apply_check(const struct dt_disk *, const struct dt_queue *,
 		    char *, size_t);
 int		 dt_apply(struct dt_run *, struct dt_disk *,
 		    const struct dt_queue *);
-#define DT_MAXRANGE	32
+#define DT_MAXRANGE	64
+#define DT_MAXTIMES	(1 << 20)	/* pieces of one range that repeats */
 struct dt_range {
 	char		 file[40];	/* in the backup folder */
 	uint64_t	 first;
 	uint64_t	 count;
+	/*
+	 * A range that repeats (Phase 12): times pieces of count sectors, at
+	 * first, first + step, ...; the file holds them one after the other.
+	 * A plain range has times 1.
+	 */
+	uint64_t	 step;
+	uint64_t	 times;
 };
 struct dt_backup {
 	char		 disk[256];	/* sd1, or the image */

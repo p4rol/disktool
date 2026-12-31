@@ -61,8 +61,10 @@ mk files dd if=/dev/zero of="$tmp/efi/EFI/BOOT/BOOTX64.EFI" bs=1k \
 mk files dd if=/dev/zero of="$tmp/root/bsd" bs=1m count=24
 mk files dd if=/dev/zero of="$tmp/root/etc/rc" bs=1k count=40
 mk files dd if=/dev/zero of="$tmp/home/user/photos.tar" bs=1m count=96
+# A fixed volume ID (3232-3232): with none, makefs makes one from the time.
 mk efi.fs makefs -T 0 -t msdos \
-    -o fat_type=32,volume_label=EFISYS -s 260m "$tmp/efi.fs" "$tmp/efi"
+    -o fat_type=32,volume_id=842150450,volume_label=EFISYS -s 260m \
+    "$tmp/efi.fs" "$tmp/efi"
 mk linux.fs newfs_ext2fs -q -F -s 1048576 -v linux "$tmp/linux.fs"
 mk root.fs makefs -T 0 -t ffs -o version=2 -s 256m "$tmp/root.fs" \
     "$tmp/root"
