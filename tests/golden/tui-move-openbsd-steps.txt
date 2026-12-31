@@ -17,8 +17,8 @@ mqx Apply runs these steps when you press y and type the name of the disk.   xqj
   x      655359), after the last piece                                       x
   x    disklabel: in sector 524289, with the same duid: the OpenBSD area     x
   x      524288 to 1048576, and a, b and d 393216 sectors higher             x
-  x    journal: removed                                                      x
-  x    fsck_ffs -f -n obsd-boot.img:a (after the move)                       x
+  x    installboot -v -r FOLDER obsd-boot.img /usr/mdec/biosboot             x
+  x      FOLDER/boot: biosboot holds the place of /boot on a, which moved;   x
  qx                                                                         .xw
  Mmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq up/down: scroll   y: apply   q: close qj
  n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit
