@@ -330,7 +330,10 @@ if command -v tmux >/dev/null 2>&1; then
 	tmux -L "$sock" -f /dev/null new-session -d -s dt -x 100 -y 50 \
 	    "$DT $vnd; echo exit \$?; sleep 600"
 	sleep 2
+	# n asks first, data or boot, with no default: b, then enter queues
+	# the boot form.
 	k n
+	k b
 	k Enter
 	k a
 	k y
