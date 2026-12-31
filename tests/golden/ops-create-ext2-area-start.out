@@ -1,0 +1,34 @@
+mbr-label-empty.img: 3 operations from create-ext2-area-start.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-label-empty.img in /var/backups/disktool/.
+
+1. create a size=4M fs=ext2
+   disklabel: add a: offset 4096, size 8192 (4.0M), fstype ext2fs
+   clear the first 512K, so that no old superblock is found
+   newfs_ext2fs mbr-label-empty.img:a
+   fsck_ext2fs -p mbr-label-empty.img:a
+
+2. create d size=8M fs=fat16
+   disklabel: add d: offset 12288, size 16384 (8.0M), fstype MSDOS
+   clear the first 512K, so that no old superblock is found
+   newfs_msdos -F 16 -c 1 -a 64 mbr-label-empty.img:d
+   fsck_msdos -n mbr-label-empty.img:d (newfs_msdos can exit 0 on a bad filesystem)
+
+3. create b size=1M fstype=swap
+   disklabel: add b: offset 2048, size 2048 (1.0M), fstype swap
+
+The disk after the queue:
+
+mbr-label-empty.img: 65536 sectors of 512 bytes (32.0M), MBR
+  duid 2525252525252525
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                  2048        63488    31.0M         holds the disklabel
+
+  disklabel in sector 2049: OpenBSD area 2048 to 65536 (31.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    ext2fs          4096         8192     4.0M  ext2                                   queued: new, with ext2
+  b    swap            2048         2048     1.0M                                         queued: new
+  c    unused             0        65536    32.0M
+  d    MSDOS          12288        16384     8.0M  fat16                                  queued: new, with fat16
+  free                28672        36864    18.0M
+exit 0

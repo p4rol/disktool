@@ -190,6 +190,8 @@ grep -q "^1111111111111111.d /srv ffs rw 1 2\$" "$tmp/fstab" ||
     bad "fstab has no line for d"
 echo "$vnd" | $DT restore "$(last_backup)" >"$tmp/restore.out" 2>&1 ||
     { bad "disktool restore fails"; cat "$tmp/restore.out" >&2; }
+grep -q '^   read back: the tables are as written$' "$tmp/restore.out" ||
+    bad "restore has no read back line"
 restored "disktool restore"
 detach
 

@@ -16,9 +16,9 @@ mqx disktool 1.1.0 shows the partitions of the disks, and makes a queue of   xqj
   x   the disk row of an MBR or GPT with no entries: a new disk in one       x
   x   step. It asks first: data (one FFS partition) or boot (EFI system      x
   x   partition, the automatic layout, installboot)                          x
-  x d: delete the selected partition                                         x
+  x d: delete the selected partition; on the disk row, delete a table with   x
+  x   no entries                                                             x
   x r: resize the selected partition (its start stays); on the disk row:     x
-  x   use the space at the end of a disk that has grown                      x
  qx                                                                         .xw
  imqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq up/down: scroll   q: close qj
  n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

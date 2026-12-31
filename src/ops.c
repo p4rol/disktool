@@ -644,12 +644,13 @@ parse_amount(const char *s, const struct dt_disk *d, uint64_t avail, int size,
 /*
  * Finds the place of a new partition in the free spaces fr[]. With at=,
  * the partition starts there; with no at=, it starts on the first 1 MiB
- * boundary of the first free space where it fits.
+ * boundary of the first free space where it fits, and after the sector
+ * avoid when that is in the free space (the disklabel, for ext2 and FAT).
  */
 static int
 place(const struct dt_disk *d, const struct dt_free *fr, int nfr,
-    const struct dt_op *op, uint64_t *off, uint64_t *len, char *err,
-    size_t esize)
+    const struct dt_op *op, uint64_t avoid, uint64_t *off, uint64_t *len,
+    char *err, size_t esize)
 {
 	uint64_t at, avail, start, end, a = align(d), most = 0;
 	char hs[16], hm[16];
@@ -682,6 +683,8 @@ place(const struct dt_disk *d, const struct dt_free *fr, int nfr,
 	for (i = 0; i < nfr; i++) {
 		end = fr[i].start + fr[i].size;
 		start = (fr[i].start + a - 1) / a * a;
+		if (avoid >= start && avoid < end)
+			start = (avoid + a) / a * a;
 		if (start >= end)
 			continue;
 		avail = end - start;
@@ -1494,12 +1497,18 @@ ffs_fields(struct dt_part *p)
  * be inside a new ext2 or FAT filesystem.
  */
 static int
+writes_start(int fs)
+{
+	return fs == DT_FS_EXT2 || fs == DT_FS_FAT16 || fs == DT_FS_FAT32;
+}
+
+static int
 label_inside(const struct dt_disk *d, int fs, int letter, uint64_t off,
     uint64_t len, char *err, size_t esize)
 {
 	uint64_t a = align(d), next;
 
-	if (fs != DT_FS_EXT2 && fs != DT_FS_FAT16 && fs != DT_FS_FAT32)
+	if (!writes_start(fs))
 		return 0;
 	if (!d->haslabel || d->labelsect < off || d->labelsect >= off + len)
 		return 0;
@@ -1559,7 +1568,8 @@ create_part(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 			return fail(err, esize, "%s", "swap has no mount point");
 	}
 
-	if (place(d, d->lfree, d->nlfree, op, &off, &len, err, esize) == -1)
+	if (place(d, d->lfree, d->nlfree, op, writes_start(fs) ?
+	    d->labelsect : UINT64_MAX, &off, &len, err, esize) == -1)
 		return -1;
 	if (check_fat(fs, len, d->secsize, err, esize) == -1 ||
 	    label_inside(d, fs, op->letter, off, len, err, esize) == -1)
@@ -1643,7 +1653,8 @@ create_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		    "GPT entry takes bootable=");
 	if (op->hasname && check_name(op->name, err, esize) == -1)
 		return -1;
-	if (place(d, d->ofree, d->nofree, op, &off, &len, err, esize) == -1)
+	if (place(d, d->ofree, d->nofree, op, UINT64_MAX, &off, &len, err,
+	    esize) == -1)
 		return -1;
 	if (d->table == DT_TAB_MBR && off + len > 0xffffffffULL)
 		return fail(err, esize, "%s", "an MBR entry must end before "
@@ -3142,7 +3153,8 @@ op_copy(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 				    "partition: make one first (type=openbsd)",
 				    what(d->table));
 		}
-		if (place(d, d->lfree, d->nlfree, &sub, &off, &len, err,
+		if (place(d, d->lfree, d->nlfree, &sub, writes_start(kind) ?
+		    d->labelsect : UINT64_MAX, &off, &len, err,
 		    esize) == -1 || label_inside(d, kind, op->to_letter, off,
 		    len, err, esize) == -1)
 			return -1;
@@ -3201,7 +3213,8 @@ op_copy(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		} else
 			return fail(err, esize, "a copy of %s to %s needs type=, "
 			    "the type of the new entry", sp->name, who);
-		if (place(d, d->ofree, d->nofree, &sub, &off, &len, err,
+		if (place(d, d->ofree, d->nofree, &sub, UINT64_MAX, &off, &len,
+		    err,
 		    esize) == -1)
 			return -1;
 		if (d->table == DT_TAB_MBR && off + len > 0xffffffffULL)

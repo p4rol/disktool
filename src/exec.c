@@ -3101,13 +3101,22 @@ dt_restore(struct dt_run *r, const struct dt_backup *b, const char *dir,
 		close(fd);
 		if (dt_write(&s, b->r[i].first, b->r[i].count, buf) == -1 ||
 		    fsync(s.fd) == -1 ||
-		    dt_read(&s, b->r[i].first, b->r[i].count, chk) == -1 ||
-		    memcmp(buf, chk, (size_t)len) != 0) {
+		    dt_read(&s, b->r[i].first, b->r[i].count, chk) == -1) {
 			snprintf(err, sizeof(err), "%s: sectors %llu to %llu "
 			    "cannot be written", d->name,
 			    (unsigned long long)b->r[i].first,
 			    (unsigned long long)(b->r[i].first +
 			    b->r[i].count - 1));
+			free(buf);
+			free(chk);
+			goto out;
+		}
+		if (memcmp(buf, chk, (size_t)len) != 0) {
+			snprintf(err, sizeof(err), "read back: sectors %llu to "
+			    "%llu are not as in %s: stop",
+			    (unsigned long long)b->r[i].first,
+			    (unsigned long long)(b->r[i].first +
+			    b->r[i].count - 1), b->r[i].file);
 			free(buf);
 			free(chk);
 			goto out;
@@ -3120,6 +3129,7 @@ dt_restore(struct dt_run *r, const struct dt_backup *b, const char *dir,
 	}
 	if (dt_reload(&s, err, sizeof(err)) == -1)
 		goto out;
+	printf("   read back: the tables are as written\n");
 	rc = 0;
 out:
 	if (rc == -1)

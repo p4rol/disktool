@@ -1,0 +1,24 @@
+ disktool  mbr-label-empty.img  32.0M  MBR  duid 2525252525252525
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x  x  xa                                                                       x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                     32.0M                 MBR
+ MBR 3*  A6 OpenBSD                       31.0M                 disklabel
+   free                                    1.0M
+   a     ext2fs        ext2               30.0M                 new ext2
+   c     unused                           32.0M
+
+
+
+
+
+
+
+
+
+
+
+ queue (1): create a size=rest at=4096 fs=ext2                          preview
+ queued: create a size=rest at=4096 fs=ext2
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

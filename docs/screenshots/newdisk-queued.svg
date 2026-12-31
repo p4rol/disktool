@@ -61,7 +61,8 @@
 <text x="58.0" y="203" fill="#d4d4d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
 <text x="91.6" y="203" fill="#d4d4d4" textLength="58.8" lengthAdjust="spacingAndGlyphs">OpenBSD</text>
 <text x="368.8" y="203" fill="#d4d4d4" textLength="42.0" lengthAdjust="spacingAndGlyphs">31.7G</text>
-<text x="553.6" y="203" fill="#d4d4d4" textLength="25.2" lengthAdjust="spacingAndGlyphs">new</text>
+<text x="553.6" y="203" fill="#d4d4d4" textLength="33.6" lengthAdjust="spacingAndGlyphs">new,</text>
+<text x="595.6" y="203" fill="#d4d4d4" textLength="75.6" lengthAdjust="spacingAndGlyphs">disklabel</text>
 <text x="41.2" y="223" fill="#d4d4d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">i</text>
 <text x="91.6" y="223" fill="#d4d4d4" textLength="42.0" lengthAdjust="spacingAndGlyphs">MSDOS</text>
 <text x="360.4" y="223" fill="#d4d4d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">260.0M</text>

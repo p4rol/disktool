@@ -517,8 +517,12 @@ dt_row_flag(const struct dt_disk *d, const struct dt_row *r, char *buf,
 		if (*bad)
 			return;
 		o = &d->outer[r->index];
-		if (plan_flag(buf, size, o->plan, o->planfs))
+		if (plan_flag(buf, size, o->plan, o->planfs)) {
+			/* A new OpenBSD entry: its letters are in it. */
+			if (o->openbsd && d->haslabel && strcmp(buf, "new") == 0)
+				snprintf(buf, size, "%s", "new, disklabel");
 			return;
+		}
 		if (o->openbsd)
 			snprintf(buf, size, "%s", d->haslabel ? "disklabel" :
 			    "no disklabel");

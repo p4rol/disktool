@@ -4,7 +4,7 @@ x  xa /                                                                        x
 mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
  Part    Type          FS    Mount         Size    Used    Free Notes
  disk                                     32.0M                 new GPT
- GPT 0   OpenBSD                          31.0M                 new
+ GPT 0   OpenBSD                          31.0M                 new, disklabel
    a     4.2BSD        ffs2  /            31.0M                 new ffs2
    c     unused                           32.0M
 

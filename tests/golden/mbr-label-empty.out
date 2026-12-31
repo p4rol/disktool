@@ -1,0 +1,11 @@
+mbr-label-empty.img: 65536 sectors of 512 bytes (32.0M), MBR
+  duid 2525252525252525
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                  2048        63488    31.0M         holds the disklabel
+
+  disklabel in sector 2049: OpenBSD area 2048 to 65536 (31.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  c    unused             0        65536    32.0M
+  free                 2048        63488    31.0M

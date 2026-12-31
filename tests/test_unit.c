@@ -1103,11 +1103,22 @@ test_label_inside(void)
 	struct disklabel l;
 	char err[256];
 
-	CHECK(try_op(d, "create a size=8M fs=fat16", err, sizeof(err)) == -1 &&
+	CHECK(try_op(d, "create a size=8M at=2048 fs=fat16", err,
+	    sizeof(err)) == -1 &&
 	    strstr(err, "the disklabel is in sector 2049, inside a") != NULL &&
 	    strstr(err, "start a at 4096 or later") != NULL);
-	CHECK(try_op(d, "create a size=8M fs=ext2", err, sizeof(err)) == -1);
-	CHECK(try_op(d, "create a size=8M", err, sizeof(err)) == 0);
+	CHECK(try_op(d, "create a size=8M at=2048 fs=ext2", err, sizeof(err)) ==
+	    -1);
+	/* With no at=, ext2 and FAT start after the disklabel (Phase 11). */
+	CHECK(try_op(d, "create a size=8M fs=fat16", err, sizeof(err)) == 0 &&
+	    d->part[0].off == 4096);
+	CHECK(try_op(d, "delete a", err, sizeof(err)) == 0);
+	CHECK(try_op(d, "create a size=8M fs=ext2", err, sizeof(err)) == 0 &&
+	    d->part[0].off == 4096);
+	CHECK(try_op(d, "delete a", err, sizeof(err)) == 0);
+	/* FFS leaves the disklabel alone: it starts at the area's start. */
+	CHECK(try_op(d, "create a size=8M", err, sizeof(err)) == 0 &&
+	    d->part[0].off == 2048);
 	CHECK(d->part[0].fragblock == DISKLABELV1_FFS_FRAGBLOCK(2048, 8) &&
 	    d->part[0].cpg == 1);
 	CHECK(try_op(d, "format a fs=ext2", err, sizeof(err)) == -1 &&

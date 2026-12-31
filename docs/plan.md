@@ -2261,10 +2261,15 @@ partition. A new letter at the start of the OpenBSD area lies on the
 disklabel (the sector after the start), and Apply refuses it, rightly.
 The form gives that start all the same.
 
-The change: the start field of the form is empty by default, and the
-queue line then has no `at=`. `create` with no `at=` puts FFS and swap
-on the first 1M boundary, as now, and ext2 and FAT on the first 1M
-boundary after the disklabel. The preview shows the start.
+The change: the start field of the form is empty by default. `create`
+with no `at=` puts FFS and swap on the first 1M boundary, as now, and
+ext2 and FAT on the first 1M boundary after the disklabel. The preview
+shows the start.
+
+As built: when the field is empty, the form puts that start in the queue
+line as `at=`, in the free space that is selected. A line with no `at=`
+takes the first free space where the size fits, which is not always the
+selected one. `copy` with no `at=` steps over the disklabel too.
 
 **Tests.** Unit (the place of each filesystem); FILE test
 `create-ext2-area-start`; the golden screen of the form.
@@ -2291,6 +2296,27 @@ The entries that were cut short for it get their full text back: `n`
   with a disklabel, and how long after the plug.
 - The last two need a real stick: the user plugs one into a machine
   while a read-only script prints `hw.disknames`.
+
+**Results, 2026-12-29 (test VM, vnd disks).**
+
+- No pledge lets a process read `hw.disknames`: with "stdio", with
+  "stdio disklabel" and with "stdio rpath", the kernel stops the process
+  with SIGABRT. So the helper has no pledge. It unveils "/" with no
+  permissions before its loop, and so can open no file. Its only work is
+  the sysctl and the write to its pipe.
+- The cost is one sysctl(2) every 2 seconds, and a write to the pipe
+  only when the list changes.
+- A disk that attaches is in the list at once, with no DUID. The DUID
+  shows when the kernel has read the disklabel. So disktool tells the same
+  disk from a different one by the DUID of the label that it reads, not
+  by the list.
+- A vnd that detaches leaves the list only when no process holds it
+  open. The flusher of Apply held each disk open, so it now opens a disk
+  for its Apply only, and closes it after.
+- The name of the device: disktool shows the "label:" field of the
+  disklabel that the kernel gives (the pack name). On a virtio disk it is
+  "Block Device". What a real USB stick shows, and a blank stick, waits
+  for gate G5.
 
 #### Order of work
 

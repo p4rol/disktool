@@ -1180,6 +1180,26 @@ aligned(const struct dt_disk *d, uint64_t start, uint64_t end)
 	return s < end ? s : start;
 }
 
+/*
+ * The start of a new letter in the free space start..start+len when the
+ * form leaves it empty: the first 1M boundary, and for ext2 and FAT, which
+ * write in their first sectors, the first one after the disklabel.
+ */
+static uint64_t
+part_start(const struct dt_disk *d, uint64_t start, uint64_t len,
+    const char *fs)
+{
+	uint64_t s = aligned(d, start, start + len), lab;
+
+	if (strcmp(fs, "ext2") != 0 && strncmp(fs, "fat", 3) != 0)
+		return s;
+	lab = d->haslabel ? d->labelsect : d->obsd >= 0 ?
+	    d->outer[d->obsd].start + DOS_LABELSECTOR : DOS_LABELSECTOR;
+	if (lab >= s && lab < start + len)
+		s = aligned(d, lab + 1, start + len);
+	return s;
+}
+
 static const char *const disk_layouts[] = { "auto", "one", "none" };
 
 /*
@@ -1304,7 +1324,8 @@ new_part(struct tui *t, uint64_t start, uint64_t len)
 	const struct dt_disk *d = view(t);
 	const char *avail[DT_MAXPART];
 	struct field f[6];
-	char line[512], err[256] = "", about[128], at[32];
+	char line[512], err[256] = "", about[200], at[32];
+	size_t k;
 	int i, n = 0;
 
 	for (i = 0; i < DT_MAXPART; i++)
@@ -1316,11 +1337,13 @@ new_part(struct tui *t, uint64_t start, uint64_t len)
 		return;
 	}
 	about_space(d, start, len, about, sizeof(about));
-	snprintf(at, sizeof(at), "%llu",
-	    (unsigned long long)aligned(d, start, start + len));
+	k = strlen(about);
+	snprintf(about + k, sizeof(about) - k, "%s", ". Start: empty for the "
+	    "first 1M boundary; for ext2 and FAT, the first one after the "
+	    "disklabel.");
 	field_choice(&f[0], "letter", avail, n, NULL);
 	field_text(&f[1], "size", "rest");
-	field_text(&f[2], "start sector", at);
+	field_text(&f[2], "start sector", "");
 	field_choice(&f[3], "filesystem", fs_label, NELEM(fs_label), "ffs2");
 	field_text(&f[4], "mount point", "");
 	field_text(&f[5], "label", "");
@@ -1332,6 +1355,11 @@ new_part(struct tui *t, uint64_t start, uint64_t len)
 		arg(line, sizeof(line), "size", fval(&f[1]));
 		if (f[2].val[0] != '\0')
 			arg(line, sizeof(line), "at", fval(&f[2]));
+		else {
+			snprintf(at, sizeof(at), "%llu", (unsigned long long)
+			    part_start(d, start, len, fval(&f[3])));
+			arg(line, sizeof(line), "at", at);
+		}
 		arg(line, sizeof(line), "fs", fval(&f[3]));
 		if (f[4].val[0] != '\0')
 			arg(line, sizeof(line), "mount", fval(&f[4]));

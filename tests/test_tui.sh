@@ -410,7 +410,17 @@ keys Tab d
 check none-refused
 keys q y
 
-# 16. With no terminal, disktool says so and stops.
+# 16. The start of a new ext2 (Phase 11): the form leaves the start empty,
+# and the queue puts the letter after the disklabel, which is in the
+# first sector of the free space.
+start 80 24 screen-256color en_US.UTF-8 -f "mbr-label-empty.img"
+keys Down Down n
+check start-form
+keys Down Down Down Right Right Right Right Right Enter
+check start-queued
+keys q y
+
+# 17. With no terminal, disktool says so and stops.
 n=$((n + 1))
 if ./disktool -f "$I/gpt-efi.img" </dev/null >"$tmp/notty.out" 2>&1 ||
     ! grep -q 'needs a terminal' "$tmp/notty.out"; then

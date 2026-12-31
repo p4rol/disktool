@@ -200,14 +200,24 @@ The mount point, for
 Mount or unmount the selected partition now, or swap it on or off.
 It runs at once, not from the queue, and only when the queue of the disk is
 empty.
-The mount point must be a folder that is there.
+An unmount and a change of swap ask first.
+A mount asks for the mount point, which must be a folder that is there,
+and asks if the mount is read-only.
+An FFS that is not clean is mounted only read-only.
 .Nm
 does not unmount
 .Pa / ,
 .Pa /usr
 or
-.Pa /var ,
-and mounts an FFS that is not clean read-only only.
+.Pa /var .
+The status line shows the result, or the words of the tool that failed,
+such as
+.Dq Device busy
+when a process uses the filesystem.
+.Pa /etc/fstab
+does not change: the
+.Cm mount
+operation changes it.
 .It s
 Softraid: a new volume, attach or detach.
 .It u

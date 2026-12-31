@@ -1,0 +1,6 @@
+# image: mbr-label-empty
+# With no at=, ext2 and FAT start on the first 1M boundary after the
+# disklabel; FFS and swap leave it alone, and start at the area's start.
+create a size=4M fs=ext2
+create d size=8M fs=fat16
+create b size=1M fstype=swap

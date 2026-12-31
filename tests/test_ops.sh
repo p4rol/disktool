@@ -100,7 +100,9 @@ fi
 n=$((n + 1))
 dir=$(ls -d "$tmp"/w.img.disktool/*/ | head -1)
 if ! echo w.img | ./disktool restore "$dir" >"$tmp/restore.out" 2>&1 ||
-    ! cmp -s "$tmp/img/blank.img" "$tmp/w.img"; then
+    ! cmp -s "$tmp/img/blank.img" "$tmp/w.img" ||
+    ! grep -q '^   read back: the tables are as written$' \
+    "$tmp/restore.out"; then
 	echo "FAIL restore of the image:" >&2
 	cat "$tmp/restore.out" >&2
 	fail=$((fail + 1))
