@@ -2367,6 +2367,42 @@ and says why (D30).
 - U1: `tune2fs -U` on ext2, with and without `metadata_csum`: which
   sectors change.
 
+**Results of U0 and U1, 2026-12-31 (test VM, images, mtools 4.0.50,
+e2fsprogs 1.47.3).**
+
+- The package of mtools needs the X11 libraries: `pkg_add mtools` fails
+  on a system with no xbase set. The test VM got xbase80.tgz (signify
+  checked). A user with no X sets cannot have a new FAT volume ID (D29).
+- `mlabel -n ::` gives a new volume ID, but it takes the label away too.
+  `mlabel -n ::LABEL` keeps LABEL. So disktool gives the label that the
+  filesystem has now. With no label, `mlabel -n ::`.
+- What `mlabel -n ::LABEL` changes: FAT16, sector 0 and the root folder
+  (sector 255 of the image); FAT32, sectors 0, 2, 4 and 5 and the root
+  folder. All of them are in the ranges that relabel saves now: the first
+  4K of the filesystem, and its root folder.
+- What `tune2fs -U random` changes on ext2 with no `metadata_csum`: one
+  sector in each copy of the superblock, and nothing else. With
+  `metadata_csum_seed` too: the first 1K of each copy. `e2fsck -f -n`
+  passes after.
+- With `metadata_csum` and no seed, it changes the group descriptors, the
+  bitmaps and the inode tables too (sectors 520 to 525, 1545 to 1569 in
+  steps of 2, and more). That confirms D30. `uninit_bg` (a checksum of
+  each group descriptor that uses the UUID) is refused for the same
+  reason.
+- tune2fs does not refuse an ext2 that is not clean.
+- The copies of the superblock: `mke2fs` makes `sparse_super` (copies in
+  groups 0, 1 and the powers of 3, 5 and 7: about 25 on 16T).
+  `newfs_ext2fs` of the base system makes none of the features: a copy
+  in each group, which is thousands on a large disk.
+
+**The backup of the copies.** A backup has at most 32 ranges, one for
+each piece of the disk. The copies of `sparse_super` each get a range,
+and the limit becomes 64. The copies of an ext2 with no `sparse_super`
+are at the same distance from each other: they get one range that
+repeats, with a step and a number of times, in one file. The list of the
+backup says `range FILE FIRST COUNT STEP TIMES` for it; a list with the
+three numbers of before is read as before.
+
 **Tests.** Unit (the rules); FILE tests (uuid, and the refusals of ext3
 and ext4); a new root test, test_uuid.sh: uuid of ext2 and FAT with
 files, the checks after, restore.
