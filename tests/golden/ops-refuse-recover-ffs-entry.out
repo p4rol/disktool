@@ -1,0 +1,2 @@
+disktool: refuse-recover-ffs-entry.ops:3: recover gpt0 at=64 size=81920 found=ffs2: an FFS goes in a disklabel partition: give a letter a to p
+exit 1

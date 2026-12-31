@@ -1,0 +1,3 @@
+# image: lost-letter
+# recover: only in free space; a holds sector 64.
+recover b at=64 size=65536 found=ffs2

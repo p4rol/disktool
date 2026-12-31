@@ -82,7 +82,7 @@ done
 # Every key of the screen's help (src/tui.c) is in "The screen" of the
 # manual.
 keys=$(awk '/help_text\[\] = \{/ { on = 1; next } on && /^};/ { exit }
-    on && /^\t"[a-z?][^":A-Z]*: / { s = $0; sub(/^\t"/, "", s); sub(/: .*/, "", s)
+    on && /^\t"([a-z?][^":A-Z]*|[A-Z]): / { s = $0; sub(/^\t"/, "", s); sub(/: .*/, "", s)
 	n = split(s, k, ", "); for (i = 1; i <= n; i++) print k[i] }' src/tui.c)
 [ "$(printf '%s\n' "$keys" | grep -c .)" -ge 20 ] ||
     problem "keys not read from src/tui.c: $keys"

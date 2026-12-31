@@ -150,7 +150,7 @@ expect_has() {
 
 disks="sd0 sd1 vnd0"
 files="dir/ disk.img new.ops"
-expect "disktool " "apply restore resume sd0 sd1 show vnd0"
+expect "disktool " "apply find restore resume sd0 sd1 show vnd0"
 expect "disktool -" "-S -V -f"
 for command in $commands; do
 	expect "disktool $command -" "$(letters_of "$(optstring_c "$command")" |
@@ -174,6 +174,12 @@ expect "disktool apply sd1 " "$files"
 expect "disktool apply -f disk.img " "$files"
 expect "disktool apply -nf disk.img " "$files"
 expect "disktool apply sd1 new.ops " ""
+
+# find: a disk; with -f, nothing more.
+expect "disktool find " "$disks"
+expect "disktool find -a " "$disks"
+expect "disktool find sd0 " ""
+expect "disktool find -af disk.img " ""
 
 # resume: a disk, then finish or back; with -f, finish or back at once.
 expect "disktool resume " "back finish $disks"

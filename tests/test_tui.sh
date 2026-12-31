@@ -432,7 +432,29 @@ keys Enter
 check uuid-info
 keys q q y
 
-# 18. With no terminal, disktool says so and stops.
+# 18. Find (Phase 13): L asks where, then lists the finds. Enter on one
+# queues recover, and the list says so; the preview shows the letter. On
+# the GPT of lost-gpt, enter asks first: init gpt replaces the table.
+start 80 24 screen-256color en_US.UTF-8 -f "lost-letter.img"
+keys L
+check find-where
+keys f
+check find-list
+keys Down Enter
+check find-queued
+keys Escape
+check find-preview
+keys q y
+start 80 24 screen-256color en_US.UTF-8 -f "lost-gpt.img"
+keys L w
+check find-gpt
+keys Enter
+check find-gpt-ask
+keys y
+check find-gpt-queued
+keys Escape q y
+
+# 19. With no terminal, disktool says so and stops.
 n=$((n + 1))
 if ./disktool -f "$I/gpt-efi.img" </dev/null >"$tmp/notty.out" 2>&1 ||
     ! grep -q 'needs a terminal' "$tmp/notty.out"; then

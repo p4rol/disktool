@@ -147,6 +147,7 @@ enum dt_origin { DT_OWN, DT_FROM_OUTER, DT_STALE };
 #define DT_PLAN_DETACH	0x400	/* its softraid volume is detached */
 #define DT_PLAN_RELABEL	0x800	/* a new label for its filesystem */
 #define DT_PLAN_UUID	0x1000	/* a new UUID or volume ID */
+#define DT_PLAN_RECOVER	0x2000	/* recovered: the data stays (Phase 13) */
 
 /* Issues found in the layout. */
 #define DT_ISS_OVERLAP	0x01	/* overlaps another partition */
@@ -238,6 +239,8 @@ struct dt_disk {
 	char		 unread[128];	/* the screen: why a refresh could not
 					   read the disk; it shows the disk as
 					   read before */
+	int		 labelback;	/* the queue recovers the OpenBSD entry:
+					   its disklabel shows after Apply */
 };
 
 /* io.c */
@@ -307,6 +310,42 @@ int		 dt_label_read(const struct dt_src *, struct dt_disk *);
 void		 dt_fs_probe(const struct dt_src *, uint64_t, uint64_t,
 		    struct dt_fs *);
 const char	*dt_fs_name(int);
+
+/*
+ * find.c: filesystems and tables that no entry holds (Phase 13). The search
+ * only reads.
+ */
+#define DT_MAXFOUND	64
+enum dt_foundkind { DT_FOUND_FS, DT_FOUND_LABEL, DT_FOUND_GPT };
+struct dt_found {
+	int		 kind;		/* enum dt_foundkind */
+	int		 fs;		/* DT_FS_*, or DT_FS_SWAP_LINUX */
+	uint64_t	 start;		/* sectors */
+	uint64_t	 size;
+	char		 label[64];
+	char		 text[160];	/* more: "last mounted on /home" */
+	char		 why[96];	/* why recover cannot take it, or "" */
+};
+#define DT_FS_SWAP_LINUX 100	/* a dt_found.fs only: Linux swap */
+#define DT_FS_LABEL_FOUND 101	/* a dt_finds.gptfs only: a disklabel */
+struct dt_finds {
+	int		 whole;		/* the whole disk, not the free space */
+	uint64_t	 looked;	/* sectors in the places searched */
+	uint64_t	 places;	/* the places read */
+	int		 stopped;	/* the callback stopped the search */
+	int		 n;
+	int		 more;		/* finds past DT_MAXFOUND */
+	struct dt_found	 f[DT_MAXFOUND];
+	/* DT_FOUND_GPT: the entries, and what each one holds (DT_FS_*). */
+	int		 ngpt;
+	struct dt_outer	 gpt[128];
+	int		 gptfs[128];
+};
+typedef int	(*dt_find_cb)(uint64_t, uint64_t, int, void *);
+int		 dt_find(const struct dt_src *, const struct dt_disk *, int,
+		    dt_find_cb, void *, struct dt_finds *);
+const char	*dt_found_name(const struct dt_found *);
+int		 dt_found_held(const struct dt_disk *, const struct dt_found *);
 
 /* model.c */
 int		 dt_disk_read(const struct dt_src *, struct dt_disk *);
@@ -390,7 +429,7 @@ enum dt_opkind {
 	DT_OP_MOUNT, DT_OP_FORMAT, DT_OP_CHECK, DT_OP_RESIZE, DT_OP_FIXEND,
 	DT_OP_AREA, DT_OP_MOVE, DT_OP_COPY, DT_OP_AUTO, DT_OP_INSTALLBOOT,
 	DT_OP_SOFTRAID, DT_OP_ATTACH, DT_OP_DETACH, DT_OP_RELABEL,
-	DT_OP_DUID, DT_OP_UUID
+	DT_OP_DUID, DT_OP_UUID, DT_OP_RECOVER
 };
 
 /* A chunk of a softraid operation: on the disk of the queue, or not. */
@@ -467,6 +506,7 @@ struct dt_op {
 	char		 vdev[16];	/* detach: the volume */
 	char		 newduid[17];	/* duid: the new DUID */
 	int		 nofstab;	/* duid fstab=no */
+	int		 found;		/* recover: DT_FS_*, DT_FS_LABEL_FOUND */
 
 	/* Found by dt_op_apply(), for the steps. */
 	int		 slot;		/* index in part[] or outer[] */
@@ -534,6 +574,9 @@ uint64_t	 dt_physmem(void);
 int		 dt_auto_fstab(const struct dt_disk *, const struct dt_op *,
 		    const char *, char *, size_t);
 int		 dt_boot_entry(const struct dt_disk *);
+int		 dt_recover_lines(const struct dt_disk *, const struct dt_finds *,
+		    int, char (*)[DT_INFOLEN], int);
+const char	*dt_found_word(int);
 
 /* auto.c: the automatic layout of disklabel(8). */
 int		 dt_auto_layout(const struct dt_disk *, uint64_t,

@@ -115,6 +115,11 @@ show_label(const struct dt_disk *d, int verbose)
 	int i;
 
 	line("\n");
+	if (!d->haslabel && d->labelback && d->obsd >= 0) {
+		line("  the disklabel in sector %llu shows after Apply\n",
+		    (unsigned long long)(d->outer[d->obsd].start + 1));
+		return;
+	}
 	if (!d->haslabel) {
 		line("  no disklabel (looked in sector %llu)\n",
 		    (unsigned long long)d->labelsect);

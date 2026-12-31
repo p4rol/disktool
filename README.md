@@ -43,6 +43,7 @@ disktool is tested on OpenBSD 8.0 (amd64).
 | `apply` | Reads a FILE of operations, prints the steps, and runs them after you type the name of the disk. With `-n`, it only prints them. |
 | `restore` | Puts back the tables that Apply saved. |
 | `resume` | Finishes a move that was stopped, or puts it back. |
+| `find` | Looks for lost partitions in the free space, or on the whole disk with `-a`, and prints the lines that bring them back. It writes nothing. |
 
 Run disktool as root to read and write real disks. With `-f`, disktool
 reads a disk image, a file that holds a whole disk. On an image, Apply
@@ -62,6 +63,7 @@ The keys:
 | `d`, `f`, `c` | Delete, format, check. |
 | `r`, `v`, `y` | Resize, move, copy. |
 | `t`, `m`, `s` | Type and flags, mount point, softraid. On the disk row, `t` gives a new DUID. |
+| `L` | Find lost partitions. Enter on a find puts `recover` in the queue. |
 | `e` | A new label for a FAT or ext2 filesystem, and a new UUID or volume ID. |
 | `o` | Mount or unmount now, or swap on or off. Only when the queue of the disk is empty. |
 | `u`, `p` | Undo; the disk as it is now. |
@@ -122,6 +124,7 @@ A FILE holds one operation on each line, as the screen makes them:
 | `duid` | A new DUID for the disk, at random or typed; the lines of `/etc/fstab` follow it. |
 | `relabel` | A new label for a FAT or ext2 filesystem, with no format (with `fatlabel` or `e2label` from the ports). |
 | `uuid` | A new UUID for an ext2, or a new volume ID for a FAT (with `tune2fs` or `mlabel` from the ports). |
+| `recover` | An entry or a letter at the place of a lost filesystem or disklabel, with no format, as `find` gives it. |
 | `check` | Checks the filesystem, and repairs it if you ask. |
 | `resize` | A new size; the start stays. |
 | `gpt-fix-end` | Moves the backup GPT to the end of a disk that has grown. |

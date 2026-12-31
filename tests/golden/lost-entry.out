@@ -1,0 +1,28 @@
+lost-entry.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 3333333333333333
+  label type "SCSI disk", pack "test image"
+  GPT disk guid D15C7001-0000-4000-8000-000000000001, usable 34 to 1048542, backup header 1048575
+
+  GPT  type                       start         size           fs     notes
+  1    OpenBSD                    81984       491520   240.0M         name "OpenBSD"; holds the disklabel
+       type 824CC7A0-36A8-11E3-890A-952519AD3F61 guid 5E1F0000-0000-4000-8000-000000000002 attrs 0x0
+  free                               34        81950    40.0M
+  free                           573504       475039   232.0M
+
+  disklabel in sector 81985: OpenBSD area 81984 to 573504 (240.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         81984        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      1048576   512.0M
+  free               147520       425984   208.0M
+
+lost-entry.img: 2 found in the free space, 480.0M (488 places read)
+  fat32      sectors 64 to 81983 (40.0M), label "EFISYS", volume ID 3232-3232
+      recover gpt0 at=64 size=81920 found=fat32
+  ext2       sectors 573504 to 639039 (32.0M), label "testext", UUID 01234567-89ab-cdef-0123-456789abcdef
+      recover gpt2 at=573504 size=65536 found=ext2
+
+lost-entry.img: 2 found in the whole disk, 512.0M (512 places read)
+  fat32      sectors 64 to 81983 (40.0M), label "EFISYS", volume ID 3232-3232
+      recover gpt0 at=64 size=81920 found=fat32
+  ext2       sectors 573504 to 639039 (32.0M), label "testext", UUID 01234567-89ab-cdef-0123-456789abcdef
+      recover gpt2 at=573504 size=65536 found=ext2

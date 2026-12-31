@@ -63,6 +63,11 @@ mk fat32.img makefs -T 0 -t msdos \
     -o fat_type=32,sectors_per_cluster=1,volume_id=842150450 \
     -o volume_label=EFISYS -s 40m "$tmp/fat32.img" "$tmp/files"
 mk ext2.img newfs_ext2fs -q -F -s 65536 -v testext "$tmp/ext2.img"
+# A fixed UUID (byte 104 of the superblock): newfs_ext2fs makes a random
+# one, and find shows it.
+half='\001\043\105\147\211\253\315\357'
+printf "$half$half" | dd of="$tmp/ext2.img" bs=1 seek=1128 conv=notrunc \
+    2>/dev/null
 
 # fat-too-small: the FAT32 size field (byte 36) one sector smaller.
 # od pads with zeros, which sh would read as octal: awk makes it a number.
@@ -89,6 +94,16 @@ for spec in tests/images/*.spec; do
 	fi
 	./disktool show -v -f "$tmp/$name.img" 2>&1 |
 	    sed "s|$tmp/||" >"$tmp/$name.out"
+	# The images of lost partitions: what find shows (Phase 13).
+	case $name in
+	lost-*)
+		for a in "" -a; do
+			echo >>"$tmp/$name.out"
+			./disktool find $a -f "$tmp/$name.img" 2>&1 |
+			    sed "s|$tmp/||" >>"$tmp/$name.out"
+		done
+		;;
+	esac
 	if [ "$gold" -eq 1 ]; then
 		cp "$tmp/$name.out" "tests/golden/$name.out" ||
 		    fail=$((fail + 1))

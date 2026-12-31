@@ -1,0 +1,30 @@
+lost-letter.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 2222222222222222
+  label type "SCSI disk", pack "test image"
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      2097152     1.0G
+  e    ext2fs        196656        65536    32.0M  ext2       1.0M    31.0M               label "testext"
+  free                65600       131056    64.0M
+  free               262192      1834960   896.0M
+
+lost-letter.img: 3 found in the free space, 960.0M (965 places read)
+  ffs1       sectors 65600 to 131135 (32.0M)
+      recover b at=65600 size=65536 found=ffs1
+  fat16      sectors 262208 to 327743 (32.0M), label "TESTFAT16", volume ID 1616-1616
+      recover d at=262208 size=65536 found=fat16
+  ext2       sectors 1050624 to 1116159 (32.0M), label "testext", UUID 01234567-89ab-cdef-0123-456789abcdef
+      recover f at=1050624 size=65536 found=ext2
+
+lost-letter.img: 3 found in the whole disk, 1.0G (1024 places read)
+  ffs1       sectors 65600 to 131135 (32.0M)
+      recover b at=65600 size=65536 found=ffs1
+  fat16      sectors 262208 to 327743 (32.0M), label "TESTFAT16", volume ID 1616-1616
+      recover d at=262208 size=65536 found=fat16
+  ext2       sectors 1050624 to 1116159 (32.0M), label "testext", UUID 01234567-89ab-cdef-0123-456789abcdef
+      recover f at=1050624 size=65536 found=ext2

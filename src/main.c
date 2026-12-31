@@ -50,6 +50,7 @@ usage(void)
 	    "FILE\n"
 	    "       disktool restore DIR [disk | image]\n"
 	    "       disktool resume [-f image | disk] [finish | back]\n"
+	    "       disktool find [-a] [-S sector-size] {-f image | disk}\n"
 	    "       disktool -V\n");
 	exit(2);
 }
@@ -218,7 +219,8 @@ stopped_move(const struct sources *s, const char *why)
 }
 
 /*
- * Parses -f, -S, -v and -n, and opens the disks and images. With no disk
+ * Parses -f, -S, -v, and -n or -a (nflag), and opens the disks and images.
+ * With no disk
  * and no image: every disk of the system. With file, the last argument is
  * a FILE, and there must be one disk or image.
  */
@@ -251,6 +253,7 @@ open_sources(int argc, char *argv[], const char *opts, int *verbose,
 			*verbose = 1;
 			break;
 		case 'n':
+		case 'a':
 			*nflag = 1;
 			break;
 		default:
@@ -341,6 +344,92 @@ cmd_show(int argc, char *argv[])
 	free(s.src);
 	dt_uses_free(&s.uses);
 	return s.status != 0 || moved;
+}
+
+/* find: the quick search for lost partitions (Phase 13). */
+static int
+cmd_find(int argc, char *argv[])
+{
+	struct sources s;
+	struct dt_disk *d, *m, *m2;
+	struct dt_finds *fd;
+	struct dt_found *f;
+	struct dt_op op;
+	char hs[16], hl[16], (*lines)[DT_INFOLEN], why[256];
+	int i, k, n, verbose = 0, whole = 0;
+
+	open_sources(argc, argv, "af:S:", &verbose, &whole, NULL, &s);
+	if (s.n + s.status != 1)
+		usage();
+	if (s.n == 0)
+		return 1;
+	if (pledge("stdio", NULL) == -1)
+		err(1, "pledge");
+	if ((d = malloc(sizeof(*d))) == NULL ||
+	    (m = malloc(sizeof(*m))) == NULL ||
+	    (m2 = malloc(sizeof(*m2))) == NULL ||
+	    (fd = malloc(sizeof(*fd))) == NULL ||
+	    (lines = calloc(129, sizeof(*lines))) == NULL)
+		err(1, NULL);
+	if (dt_disk_read(&s.src[0], d) == -1)
+		errx(1, "%s: cannot read sector 0", s.src[0].name);
+	dt_uses_apply(&s.uses, d);
+	dt_disk_check(d);
+	dt_uses_free(&s.uses);
+	if (dt_find(&s.src[0], d, whole, NULL, NULL, fd) == -1)
+		errx(1, "out of memory");
+	dt_close(&s.src[0]);
+
+	/*
+	 * The lines of each find are for the disk after the lines of the finds
+	 * above it, as the queue of a FILE runs them.
+	 */
+	*m = *d;
+	dt_human(fd->looked * d->secsize, hl, sizeof(hl));
+	printf("%s: %d found in %s, %s (%llu places read)\n", d->name,
+	    fd->n + fd->more, whole ? "the whole disk" : "the free space", hl,
+	    (unsigned long long)fd->places);
+	for (i = 0; i < fd->n; i++) {
+		f = &fd->f[i];
+		dt_human(f->size * d->secsize, hs, sizeof(hs));
+		printf("  %-10s sectors %llu to %llu (%s)", dt_found_name(f),
+		    (unsigned long long)f->start,
+		    (unsigned long long)(f->start + f->size - 1), hs);
+		if (f->label[0] != '\0')
+			printf(", label \"%s\"", f->label);
+		if (f->text[0] != '\0')
+			printf(", %s", f->text);
+		printf("\n");
+		if (dt_found_held(m, f)) {
+			printf("      the lines above bring it back\n");
+			continue;
+		}
+		if ((n = dt_recover_lines(m, fd, i, lines, 129)) == -1) {
+			printf("      no recover: %s\n", lines[0]);
+			continue;
+		}
+		*m2 = *m;
+		for (k = 0; k < n; k++)
+			if (dt_op_parse(lines[k], &op, why, sizeof(why)) != 1 ||
+			    dt_op_apply(m2, &op, why, sizeof(why)) == -1)
+				break;
+		if (k < n) {
+			printf("      no recover: %s\n", why);
+			continue;
+		}
+		*m = *m2;
+		for (k = 0; k < n; k++)
+			printf("      %s\n", lines[k]);
+	}
+	if (fd->more > 0)
+		printf("  and %d more\n", fd->more);
+	free(lines);
+	free(fd);
+	free(m);
+	free(m2);
+	free(d);
+	free(s.src);
+	return 0;
 }
 
 static int
@@ -1003,5 +1092,7 @@ main(int argc, char *argv[])
 		return cmd_restore(argc - 1, argv + 1);
 	if (argc >= 2 && strcmp(argv[1], "resume") == 0)
 		return cmd_resume(argc - 1, argv + 1);
+	if (argc >= 2 && strcmp(argv[1], "find") == 0)
+		return cmd_find(argc - 1, argv + 1);
 	return cmd_tui(argc, argv);
 }

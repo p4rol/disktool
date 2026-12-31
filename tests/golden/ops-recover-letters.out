@@ -1,0 +1,38 @@
+lost-letter.img: 3 operations from recover-letters.ops; nothing is written
+Before it writes, Apply saves the tables of lost-letter.img in /var/backups/disktool/.
+
+1. recover b at=65600 size=65536 found=ffs1
+   read sector 65600 again: the ffs1 that find saw must be there, or Apply stops before it writes
+   disklabel: add b: offset 65600, size 65536 (32.0M), fstype 4.2BSD
+   no format: the ffs1 and its data stay as they are
+
+2. recover d at=262208 size=65536 found=fat16
+   read sector 262208 again: the fat16 that find saw must be there, or Apply stops before it writes
+   disklabel: add d: offset 262208, size 65536 (32.0M), fstype MSDOS
+   no format: the fat16 and its data stay as they are
+
+3. recover f at=1050624 size=65536 found=ext2
+   read sector 1050624 again: the ext2 that find saw must be there, or Apply stops before it writes
+   disklabel: add f: offset 1050624, size 65536 (32.0M), fstype ext2fs
+   no format: the ext2 and its data stay as they are
+
+The disk after the queue:
+
+lost-letter.img: 2097152 sectors of 512 bytes (1.0G), MBR
+  duid 2222222222222222
+
+  MBR  type                       start         size           fs     notes
+  3*   A6 OpenBSD                    64      2097088  1024.0M         holds the disklabel
+
+  disklabel in sector 65: OpenBSD area 64 to 2097152 (1024.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD            64        65536    32.0M  ffs2     324.0K    31.6M
+  b    4.2BSD         65600        65536    32.0M  ffs1                                   queued: recovered, with no format
+  c    unused             0      2097152     1.0G
+  d    MSDOS         262208        65536    32.0M  fat16                                  queued: recovered, with no format
+  e    ext2fs        196656        65536    32.0M  ext2       1.0M    31.0M               label "testext"
+  f    ext2fs       1050624        65536    32.0M  ext2                                   queued: recovered, with no format
+  free               131136        65520    32.0M
+  free               327744       722880   353.0M
+  free              1116160       980992   479.0M
+exit 0

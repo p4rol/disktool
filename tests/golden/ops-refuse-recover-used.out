@@ -1,0 +1,2 @@
+disktool: refuse-recover-used.ops:3: recover b at=64 size=65536 found=ffs2: sector 64 is not in free space
+exit 1

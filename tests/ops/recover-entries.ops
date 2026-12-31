@@ -1,0 +1,5 @@
+# image: lost-entry
+# recover: the EFI system partition and the Linux partition come back as
+# GPT entries, of type msdata and linux; the FAT32 gets a letter too.
+recover gpt0 at=64 size=81920 found=fat32 type=efi name="EFI"
+recover gpt2 at=573504 size=65536 found=ext2

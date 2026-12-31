@@ -1,0 +1,24 @@
+ disktool  lost-gpt.img  512.0M  no table
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x                                                                              x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 no table
+
+
+        lq recover the GPT qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+        x                                                              x
+        x init gpt replaces the table of the disk with a new GPT, and  x
+        x   a line for each entry of the GPT that find saw puts it     x
+        x   back. Put them in the queue?                               x
+        x                                                              x
+        mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: yes   n: no qj
+
+
+
+
+
+
+ queue: empty                                                           preview
+ disk: no table; 1048576 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

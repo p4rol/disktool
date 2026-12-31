@@ -1,0 +1,24 @@
+ disktool  lost-letter.img  1.0G  MBR  duid 2222222222222222
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x ax    xe x                                                                   x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                      1.0G                 MBR
+ Mlq found on lost-letter.img: 3, in the free space (960.0M) qqqqqqqqqqqqqqqqk
+  x                                                                          x
+  x > ffs1       sectors 65600 to 131135  32.0M                              x
+  x   fat16      sectors 262208 to 327743  32.0M  "TESTFAT16"                x
+  x   ext2       sectors 1050624 to 1116159  32.0M  "testext"                x
+  x                                                                          x
+  x                                                                          x
+  x                                                                          x
+  x enter queues: recover b at=65600 size=65536 found=ffs1                   x
+  x                                                                          x
+  x                                                                          x
+  mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: recover   esc: close qj
+
+
+
+ queue: empty                                                           preview
+ disk: MBR; 2097152 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

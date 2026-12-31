@@ -72,6 +72,30 @@ static const struct {
 };
 #define NTYPES	(sizeof(types) / sizeof(types[0]))
 
+/* What recover takes in found=: what disktool find saw (Phase 13). */
+static const struct {
+	const char	*name;
+	int		 kind;
+} foundnames[] = {
+	{ "ffs1", DT_FS_FFS1 }, { "ffs2", DT_FS_FFS2 },
+	{ "fat12", DT_FS_FAT12 }, { "fat16", DT_FS_FAT16 },
+	{ "fat32", DT_FS_FAT32 }, { "ext2", DT_FS_EXT2 },
+	{ "ext3", DT_FS_EXT3 }, { "ext4", DT_FS_EXT4 },
+	{ "disklabel", DT_FS_LABEL_FOUND },
+};
+
+/* The word of found= for kind, or NULL: recover does not take it. */
+const char *
+dt_found_word(int kind)
+{
+	size_t i;
+
+	for (i = 0; i < sizeof(foundnames) / sizeof(foundnames[0]); i++)
+		if (foundnames[i].kind == kind)
+			return foundnames[i].name;
+	return NULL;
+}
+
 static const struct {
 	const char	*name;
 	int		 kind;
@@ -230,6 +254,7 @@ static const struct {
 	{ "relabel", DT_OP_RELABEL, " label " },
 	{ "duid", DT_OP_DUID, " fstab " },
 	{ "uuid", DT_OP_UUID, " " },
+	{ "recover", DT_OP_RECOVER, " at size found type name " },
 };
 
 /* Operations on the whole disk: they name no partition. */
@@ -484,6 +509,15 @@ dt_op_parse(const char *line, struct dt_op *op, char *err, size_t esize)
 				op->nchunk = 1;
 			if (parse_with(val, op, err, esize) == -1)
 				return -1;
+		} else if (strcmp(key, "found") == 0) {
+			for (i = 0; i < sizeof(foundnames) /
+			    sizeof(foundnames[0]); i++)
+				if (strcmp(val, foundnames[i].name) == 0)
+					op->found = foundnames[i].kind;
+			if (op->found == DT_FS_NONE)
+				return fail(err, esize, "found=%s: give ffs1, "
+				    "ffs2, fat12, fat16, fat32, ext2, ext3, ext4 "
+				    "or disklabel, as disktool find says", val);
 		} else if (strcmp(key, "passfile") == 0) {
 			if (val[0] != '/' || strlen(val) >= sizeof(op->passfile))
 				return fail(err, esize, "passfile=%s is not a full "
@@ -543,6 +577,22 @@ dt_op_parse(const char *line, struct dt_op *op, char *err, size_t esize)
 		if (!op->hasvlabel)
 			return fail(err, esize, "%s", "relabel needs label= "
 			    "(label=\"\" clears the label)");
+		break;
+	case DT_OP_RECOVER:
+		if (op->at[0] == '\0' || op->size[0] == '\0' ||
+		    op->found == DT_FS_NONE)
+			return fail(err, esize, "%s", "recover needs at=, size= "
+			    "and found=, as disktool find gives them");
+		if (op->letter != 0 && (op->type[0] != '\0' || op->hasname))
+			return fail(err, esize, "%s", "type= and name= are for "
+			    "MBR and GPT entries");
+		if (op->letter != 0 && op->found == DT_FS_LABEL_FOUND)
+			return fail(err, esize, "%s", "a disklabel comes back "
+			    "with its OpenBSD partition: give mbrN or gptN");
+		if (op->entry >= 0 && (op->found == DT_FS_FFS1 ||
+		    op->found == DT_FS_FFS2))
+			return fail(err, esize, "%s", "an FFS goes in a "
+			    "disklabel partition: give a letter a to p");
 		break;
 	case DT_OP_MOVE:
 		if (op->at[0] == '\0')
@@ -871,22 +921,27 @@ parse_type(const struct dt_disk *d, const char *s, uint8_t *mbr, char *guid,
 
 /* The type of outer entry i as type= takes it: a name, two hex digits or
  * a GUID. */
-void
-dt_outer_typearg(const struct dt_disk *d, int i, char *buf, size_t size)
+static void
+type_word(int table, const char *guid, uint8_t mbr, char *buf, size_t size)
 {
-	const struct dt_outer *o = &d->outer[i];
 	size_t k;
 
 	for (k = 0; k < NTYPES; k++)
-		if (d->table == DT_TAB_GPT ? strcmp(o->type, types[k].guid) ==
-		    0 : o->mbrtype == types[k].mbr) {
+		if (table == DT_TAB_GPT ? strcmp(guid, types[k].guid) == 0 :
+		    mbr == types[k].mbr) {
 			snprintf(buf, size, "%s", types[k].name);
 			return;
 		}
-	if (d->table == DT_TAB_GPT)
-		snprintf(buf, size, "%s", o->type);
+	if (table == DT_TAB_GPT)
+		snprintf(buf, size, "%s", guid);
 	else
-		snprintf(buf, size, "%02x", o->mbrtype);
+		snprintf(buf, size, "%02x", mbr);
+}
+
+void
+dt_outer_typearg(const struct dt_disk *d, int i, char *buf, size_t size)
+{
+	type_word(d->table, d->outer[i].type, d->outer[i].mbrtype, buf, size);
 }
 
 static int
@@ -1163,6 +1218,19 @@ give_letter(struct dt_disk *d, int i, int kind, struct dt_op *op)
 /* Operations. */
 
 /*
+ * A recovered OpenBSD entry: its disklabel is on the disk, and the model
+ * shows it after Apply. A new one now would write over it.
+ */
+static int
+label_waits(const struct dt_disk *d, char *err, size_t esize)
+{
+	if (!d->labelback)
+		return 0;
+	return fail(err, esize, "%s", "the disklabel of the recovered "
+	    "OpenBSD partition shows after Apply: apply the queue first");
+}
+
+/*
  * A new label, as disklabel(8) makes one: the entries that the kernel
  * shows as letters (from i on) are kept in it.
  */
@@ -1213,6 +1281,8 @@ op_auto(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	char own[DT_MAXPART + 1], hs[16];
 	int i, k, n = 0, nm = 0, table = 0;
 
+	if (label_waits(d, err, esize) == -1)
+		return -1;
 	if (!d->haslabel) {
 		if (d->obsd >= 0)
 			new_label(d, d->outer[d->obsd].start,
@@ -1542,6 +1612,8 @@ create_part(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		return fail(err, esize, "partition %c exists: delete it "
 		    "first", op->letter);
 	if (!d->haslabel) {
+		if (label_waits(d, err, esize) == -1)
+			return -1;
 		if (d->obsd >= 0)
 			new_label(d, d->outer[d->obsd].start,
 			    d->outer[d->obsd].start + d->outer[d->obsd].size);
@@ -1761,6 +1833,7 @@ delete_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		memset(d->part, 0, sizeof(d->part));
 		d->haslabel = 0;
 		d->newlabel = 0;
+		d->labelback = 0;
 		d->npart = 0;
 		d->obsd = -1;
 	} else if ((p = outer_letter(d, i)) != NULL) {
@@ -3239,6 +3312,8 @@ op_copy(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		if (find_part(d, op->to_letter) != NULL)
 			return fail(err, esize, "partition %c exists: delete it "
 			    "first", op->to_letter);
+		if (label_waits(d, err, esize) == -1)
+			return -1;
 		if (!d->haslabel) {
 			if (d->obsd >= 0)
 				new_label(d, d->outer[d->obsd].start,
@@ -3599,6 +3674,241 @@ op_detach(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	return 0;
 }
 
+static int
+is_ext(int kind)
+{
+	return kind == DT_FS_EXT2 || kind == DT_FS_EXT3 || kind == DT_FS_EXT4;
+}
+
+static int
+is_fat(int kind)
+{
+	return kind == DT_FS_FAT12 || kind == DT_FS_FAT16 ||
+	    kind == DT_FS_FAT32;
+}
+
+/* The OpenBSD area of d, as a letter can be in it; 0: there is none. */
+static int
+area_of(const struct dt_disk *d, uint64_t *lo, uint64_t *hi)
+{
+	if (d->haslabel) {
+		*lo = d->bstart;
+		*hi = d->bend;
+	} else if (d->obsd >= 0) {
+		*lo = d->outer[d->obsd].start;
+		*hi = *lo + d->outer[d->obsd].size;
+	} else if (d->table == DT_TAB_NONE) {
+		*lo = 0;
+		*hi = d->nsect;
+	} else
+		return 0;
+	return 1;
+}
+
+/*
+ * recover (Phase 13): an entry or a letter at the place of a filesystem or
+ * a disklabel that disktool find saw, of its type, with no format: the
+ * data stays. Apply reads the place again before it writes (exec.c). A
+ * recovered OpenBSD entry brings back the disklabel that is in it; the
+ * model shows that after Apply.
+ */
+static int
+op_recover(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
+{
+	struct dt_op c = *op;
+	struct dt_part *p;
+	struct dt_outer *o;
+	uint64_t at, lo, hi;
+	int kind = op->found;
+	const char *what_fs = kind == DT_FS_LABEL_FOUND ? "disklabel" :
+	    dt_fs_name(kind);
+
+	c.kind = DT_OP_CREATE;
+	c.fs = DT_FS_NONE;
+	c.hasmount = c.hasvlabel = 0;
+	c.mount[0] = c.vlabel[0] = '\0';
+	c.active = c.bootable = -1;
+	if (parse_amount(op->at, d, 0, 0, &at, err, esize) == -1)
+		return -1;
+	if (op->letter != 0) {
+		if (area_of(d, &lo, &hi) && (at < lo || at >= hi))
+			return fail(err, esize, "sector %llu is outside the "
+			    "OpenBSD area (%llu to %llu): %s",
+			    (unsigned long long)at, (unsigned long long)lo,
+			    (unsigned long long)(hi - 1), is_ext(kind) ||
+			    is_fat(kind) ? "recover it as an MBR or GPT entry" :
+			    "recover the disklabel of its OpenBSD partition "
+			    "first");
+		c.fstype = is_ext(kind) ? FS_EXT2FS : is_fat(kind) ? FS_MSDOS :
+		    FS_BSDFFS;
+		if (create_part(d, &c, err, esize) == -1)
+			return -1;
+		if ((is_ext(kind) || is_fat(kind)) && d->labelsect >= c.off &&
+		    d->labelsect < c.off + c.len)
+			return fail(err, esize, "the disklabel is in sector "
+			    "%llu, inside the %s: it was written over",
+			    (unsigned long long)d->labelsect, what_fs);
+		p = &d->part[c.slot];
+		p->plan |= DT_PLAN_RECOVER;
+		p->fs.kind = kind;
+	} else {
+		if (kind == DT_FS_LABEL_FOUND) {
+			if (c.type[0] == '\0')
+				dt_strlcpy(c.type, "openbsd", sizeof(c.type));
+		} else if (c.type[0] == '\0') {
+			if (d->table == DT_TAB_GPT)
+				dt_strlcpy(c.type, is_fat(kind) ? "msdata" :
+				    "linux", sizeof(c.type));
+			else
+				dt_strlcpy(c.type, kind == DT_FS_FAT12 ? "01" :
+				    kind == DT_FS_FAT16 ? "0e" : kind ==
+				    DT_FS_FAT32 ? "0c" : "83", sizeof(c.type));
+		}
+		if (create_outer(d, &c, err, esize) == -1)
+			return -1;
+		o = &d->outer[c.slot];
+		o->plan |= DT_PLAN_RECOVER;
+		if (kind == DT_FS_LABEL_FOUND) {
+			if (!o->openbsd)
+				return fail(err, esize, "%s", "found=disklabel "
+				    "needs type=openbsd");
+			d->labelback = 1;
+		} else {
+			if (o->openbsd)
+				return fail(err, esize, "type=openbsd is for "
+				    "found=disklabel; this is %s", what_fs);
+			d->outerfs[c.slot].kind = kind;
+			dt_disk_check(d);
+			give_letter(d, c.slot, is_ext(kind) ? DT_FS_EXT2 :
+			    DT_FS_FAT32, &c);
+		}
+	}
+	op->slot = c.slot;
+	op->off = c.off;
+	op->len = c.len;
+	op->added = c.added;
+	return 0;
+}
+
+/* The first entry that is not in use, or -1. */
+static int
+free_entry(const struct dt_disk *d)
+{
+	int k, max = d->table == DT_TAB_GPT ? 128 : 4;
+
+	for (k = 0; k < max; k++)
+		if (find_outer(d, k) == -1)
+			return k;
+	return -1;
+}
+
+static int
+free_letter(const struct dt_disk *d)
+{
+	static const char order[] = "abdefghijklmnop";
+	const char *c;
+
+	if (!d->haslabel)
+		return 'a';
+	for (c = order; *c != '\0'; c++)
+		if (*c - 'a' >= d->npart || d->part[*c - 'a'].letter == 0)
+			return *c;
+	return 0;
+}
+
+/*
+ * The lines of a queue that bring back find i of fd on d: one recover
+ * line; for a GPT, init gpt and a line for each of its entries. Returns
+ * the number of lines, or -1 with the reason in out[0].
+ */
+int
+dt_recover_lines(const struct dt_disk *d, const struct dt_finds *fd, int i,
+    char (*out)[DT_INFOLEN], int max)
+{
+	const struct dt_found *f = &fd->f[i];
+	const struct dt_outer *o;
+	const char *word;
+	char type[48], name[64];
+	uint64_t lo, hi;
+	int n = 0, k, e, letter;
+
+	if (max < 1)
+		return -1;
+	if (f->why[0] != '\0') {
+		snprintf(out[0], DT_INFOLEN, "%s", f->why);
+		return -1;
+	}
+	if (f->kind == DT_FOUND_GPT) {
+		if (max < fd->ngpt + 1) {
+			snprintf(out[0], DT_INFOLEN, "%s", "too many entries");
+			return -1;
+		}
+		snprintf(out[n++], DT_INFOLEN, "init gpt");
+		for (k = 0; k < fd->ngpt; k++) {
+			o = &fd->gpt[k];
+			type_word(DT_TAB_GPT, o->type, 0, type, sizeof(type));
+			name[0] = '\0';
+			if (o->name[0] != '\0' && strchr(o->name, '"') == NULL &&
+			    strlen(o->name) < sizeof(name) - 9)
+				snprintf(name, sizeof(name), " name=\"%s\"",
+				    o->name);
+			word = dt_found_word(fd->gptfs[k]);
+			if (word != NULL && fd->gptfs[k] != DT_FS_FFS1 &&
+			    fd->gptfs[k] != DT_FS_FFS2)
+				snprintf(out[n++], DT_INFOLEN, "recover gpt%d "
+				    "at=%llu size=%llu found=%s type=%s%s",
+				    o->index, (unsigned long long)o->start,
+				    (unsigned long long)o->size, word, type,
+				    name);
+			else
+				snprintf(out[n++], DT_INFOLEN, "create gpt%d "
+				    "at=%llu size=%llu type=%s%s", o->index,
+				    (unsigned long long)o->start,
+				    (unsigned long long)o->size, type, name);
+		}
+		return n;
+	}
+	word = f->kind == DT_FOUND_LABEL ? "disklabel" : dt_found_word(f->fs);
+	if (word == NULL) {
+		snprintf(out[0], DT_INFOLEN, "disktool does not recover %s",
+		    dt_found_name(f));
+		return -1;
+	}
+	if (f->kind == DT_FOUND_FS && area_of(d, &lo, &hi) &&
+	    f->start >= lo && f->start + f->size <= hi) {
+		if ((letter = free_letter(d)) == 0) {
+			snprintf(out[0], DT_INFOLEN, "%s", "the disklabel has "
+			    "no free letter");
+			return -1;
+		}
+		snprintf(out[0], DT_INFOLEN, "recover %c at=%llu size=%llu "
+		    "found=%s", letter, (unsigned long long)f->start,
+		    (unsigned long long)f->size, word);
+		return 1;
+	}
+	if (f->kind == DT_FOUND_FS && (f->fs == DT_FS_FFS1 ||
+	    f->fs == DT_FS_FFS2)) {
+		snprintf(out[0], DT_INFOLEN, "%s", "it is outside the OpenBSD "
+		    "area: recover the disklabel of its OpenBSD partition "
+		    "first");
+		return -1;
+	}
+	if (d->table == DT_TAB_NONE) {
+		snprintf(out[0], DT_INFOLEN, "%s", "the disk has no MBR or "
+		    "GPT for its entry");
+		return -1;
+	}
+	if ((e = free_entry(d)) == -1) {
+		snprintf(out[0], DT_INFOLEN, "the %s has no free entry",
+		    what(d->table));
+		return -1;
+	}
+	snprintf(out[0], DT_INFOLEN, "recover %s%d at=%llu size=%llu found=%s",
+	    d->table == DT_TAB_GPT ? "gpt" : "mbr", e,
+	    (unsigned long long)f->start, (unsigned long long)f->size, word);
+	return 1;
+}
+
 /*
  * Checks op against d and makes the change in d. On an error, d may be
  * half changed: apply to a copy. d is checked again at the end. When op
@@ -3680,6 +3990,9 @@ dt_op_apply(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		break;
 	case DT_OP_UUID:
 		rc = op_uuid(d, op, err, esize);
+		break;
+	case DT_OP_RECOVER:
+		rc = op_recover(d, op, err, esize);
 		break;
 	case DT_OP_DUID:
 		rc = op_duid(d, op, err, esize);
@@ -3947,6 +4260,9 @@ added_step(const struct dt_disk *d, const struct dt_op *op, int entry,
 {
 	if (op->added == 0)
 		return n;
+	if (op->found != DT_FS_NONE)	/* recover */
+		return step(out, n, max, "disklabel: add %c for %s entry %d, "
+		    "the device to mount it", op->added, what(d->table), entry);
 	return step(out, n, max, "disklabel: add %c for %s entry %d (newfs "
 	    "and fsck need a device)", op->added, what(d->table), entry);
 }
@@ -4433,6 +4749,7 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 {
 	const struct dt_part *p;
 	const struct dt_outer *o;
+	struct dt_op c;
 	char hs[16], dev[300], bdev[300], typ[48], id[32], *s;
 	const char *w = what(after->table);
 	int n = 0, k;
@@ -4653,6 +4970,23 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 			n = step(out, n, max, "e2fsck -f -n %s", bdev);
 		else
 			n = step(out, n, max, "fsck_msdos -n %s", dev);
+		break;
+	case DT_OP_RECOVER:
+		n = step(out, n, max, "read sector %llu again: the %s that find "
+		    "saw must be there, or Apply stops before it writes",
+		    (unsigned long long)op->off, op->found == DT_FS_LABEL_FOUND ?
+		    "disklabel" : dt_fs_name(op->found));
+		c = *op;
+		c.kind = DT_OP_CREATE;
+		if (n < max)
+			n += dt_op_steps(before, after, &c, out + n, max - n);
+		if (op->found == DT_FS_LABEL_FOUND)
+			n = step(out, n, max, "the disklabel in sector %llu comes "
+			    "back with the entry: Apply reads it after the write",
+			    (unsigned long long)(op->off + DOS_LABELSECTOR));
+		else
+			n = step(out, n, max, "no format: the %s and its data stay "
+			    "as they are", dt_fs_name(op->found));
 		break;
 	case DT_OP_UUID:
 		if (op->letter == 0)

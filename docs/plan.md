@@ -2499,6 +2499,57 @@ files.
 **Spike F0 (0.5 day).** The time of a quick search on the 8G test disk,
 and how many false finds it gives on a disk full of old data.
 
+**Spike F0 results, 2026-12-31** (the disks of the test VM, read only):
+
+| Disk | Search | Places read | Time |
+|------|--------|-------------|------|
+| 8G | the free space, 1.4G | 1483 | 0.79 s |
+| 8G | the whole disk | 8192 | 6.6 s |
+| 4G | the whole disk | 4096 | 2.0 s |
+
+No false finds. Each find was a real old structure: an old disklabel on
+each disk, and an old ext2 inside a partition of today, which the list
+gives with "it overlaps d". A step of 1M alone misses the letters of
+OpenBSD: the installer starts them at 64 + N, or at a 16K boundary. So
+the search reads more places in the same window (below).
+
+**Phase 13 as built, 2026-12-31.**
+
+- The places: each 1M of the free space (or of the disk with `-a`), and
+  63 and 64 sectors after it; the start of each free space, and the start
+  rounded up to 8K, 16K, 32K and 64K. Each place reads 72K at most: the
+  FFS superblocks at 8K and 64K are in it.
+- The checks: FAT needs 55AA, a media byte, and the first FAT entry
+  that agrees with it. ext2 needs group 0 and fields that agree. FFS needs
+  the superblock and the header of cylinder group 0. A disklabel needs its
+  checksum, and partitions inside the disk. NTFS and Linux swap show with
+  why recover does not take them.
+- A disklabel of a disk with no MBR or GPT is in sector 1 only: a find
+  somewhere else says so, and has no recover. A disklabel in free space
+  gives `recover mbrN` or `recover gptN` with `found=disklabel`: an
+  OpenBSD entry at its place. Its letters show after Apply, when disktool
+  reads the disk again; operations on letters wait until then.
+- A GPT with a damaged primary header, or with no protective MBR, gives
+  `init gpt` and a `recover` line for each entry that holds a find (a
+  `create` line for the others). Enter asks before it queues them all.
+- `disktool find` prints for each find the lines that bring it back, on a
+  running model: the second find gets the next free letter. A find that
+  an earlier line brings back says so.
+- An FFS goes in a letter inside the OpenBSD area; ext2 and FAT go in a
+  letter or an entry. A place outside the area, or a disklabel sector
+  inside a FAT or ext2, is refused with why.
+- Apply reads each found sector again before the first write, and stops
+  when the find is not there ("nothing is written"). After the write, it
+  reads the filesystem back through the new letter or entry.
+- The list stays open after Enter, so you can queue more than one find;
+  a queued find shows "in the queue now". Escape or q closes it.
+- Tests: unit test_find and test_recover; images lost-letter, lost-entry,
+  lost-openbsd and lost-gpt (show, find, find -a); 8 FILE tests; real
+  applies on the images in test_ops.sh (one where the superblock goes
+  first); test_tui section 18; root test_find.sh (an FFS2, an ext2 and a
+  FAT16 with files, deleted and recovered: the same sums, and the checks
+  pass; a find that is gone stops Apply).
+
 ### Phase 14: move the OpenBSD partition (1.5.0, 8 days)
 
 D6 put it after 1.0.0. `move gpt1 at=SECTOR` (or `mbr3`), and `v` on the

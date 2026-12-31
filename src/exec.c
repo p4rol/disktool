@@ -1622,6 +1622,60 @@ probe(const struct dt_src *s, uint64_t off, uint64_t len, int kind,
 }
 
 /*
+ * recover (Phase 13): what find saw at the place must still be there, before
+ * the table that holds it is written. after: once written, the same read
+ * says what the new entry or letter holds.
+ */
+static int
+recover_check(const struct dt_src *s, const struct dt_op *op, int after,
+    char *err, size_t esize)
+{
+	struct disklabel l;
+	struct dt_fs fs;
+	uint8_t *b;
+	int ok;
+
+	if (op->found == DT_FS_LABEL_FOUND) {
+		if ((b = malloc(s->secsize)) == NULL)
+			return fail(err, esize, "%s", "out of memory");
+		ok = dt_read(s, op->off + DOS_LABELSECTOR, 1, b) == 0 &&
+		    dt_label_parse(b, s->secsize, &l) == 0 &&
+		    DL_GETBSTART(&l) >= op->off &&
+		    DL_GETBEND(&l) <= op->off + op->len;
+		free(b);
+		if (!ok)
+			return fail(err, esize, "the disklabel in sector %llu is "
+			    "not there now: nothing is written",
+			    (unsigned long long)(op->off + DOS_LABELSECTOR));
+		printf("   read: the disklabel in sector %llu is there\n",
+		    (unsigned long long)(op->off + DOS_LABELSECTOR));
+		return 0;
+	}
+	memset(&fs, 0, sizeof(fs));
+	dt_fs_probe(s, op->off, op->len, &fs);
+	if (fs.kind != op->found)
+		return fail(err, esize, "the %s at sector %llu is not there now "
+		    "(%s): %s", dt_fs_name(op->found),
+		    (unsigned long long)op->off, fs.kind == DT_FS_NONE ?
+		    "no filesystem" : dt_fs_name(fs.kind), after ? "the backup "
+		    "has the table as it was" : "nothing is written");
+	if (strcmp(fs.problem, DT_FS_TOOBIG) == 0)
+		return fail(err, esize, "the %s at sector %llu is larger than "
+		    "%llu sectors: nothing is written", dt_fs_name(op->found),
+		    (unsigned long long)op->off, (unsigned long long)op->len);
+	if (after && op->letter != 0)
+		printf("   read back: %c holds the %s, as it was\n",
+		    op->letter, dt_fs_name(op->found));
+	else if (after)
+		printf("   read back: the entry holds the %s, as it was\n",
+		    dt_fs_name(op->found));
+	else
+		printf("   read: the %s at sector %llu is there\n",
+		    dt_fs_name(op->found), (unsigned long long)op->off);
+	return 0;
+}
+
+/*
  * Clears the first 512K of a partition before a new filesystem, but not
  * sector keep (the disklabel): a newfs leaves the superblocks of other
  * kinds (FFS at 8K, 64K and 256K, ext2 at 1K, FAT at 0), and the old one
@@ -2964,6 +3018,9 @@ dt_apply(struct dt_run *r, struct dt_disk *base, const struct dt_queue *q)
 		}
 		if (op.kind == DT_OP_MOVE && !swap_move(&op))
 			moved = 1;
+		if (op.kind == DT_OP_RECOVER && recover_check(&s, &op, 0, err,
+		    sizeof(err)) == -1)
+			goto out;
 
 		/* 3. The tables, and 4. read them back. */
 		if (wo && (write_outer(&s, now, next, op.kind == DT_OP_INIT &&
@@ -2972,7 +3029,30 @@ dt_apply(struct dt_run *r, struct dt_disk *base, const struct dt_queue *q)
 			goto out;
 		if (wl && write_label(&s, now, next, err, sizeof(err)) == -1)
 			goto out;
-		if (wo || wl) {
+		if ((wo || wl) && op.kind == DT_OP_RECOVER &&
+		    op.found == DT_FS_LABEL_FOUND) {
+			/* The disklabel of the entry: as it is on the disk. */
+			if (read_now(r, &s, now, err, sizeof(err)) == -1)
+				goto out;
+			if (!dt_outer_equal(next, now, why, sizeof(why))) {
+				snprintf(err, sizeof(err), "read back: %s: stop",
+				    why);
+				goto out;
+			}
+			if (!now->haslabel || now->labelsect != op.off +
+			    DOS_LABELSECTOR) {
+				snprintf(err, sizeof(err), "read back: the kernel "
+				    "shows no disklabel in sector %llu: stop",
+				    (unsigned long long)(op.off +
+				    DOS_LABELSECTOR));
+				goto out;
+			}
+			printf("   read back: the %s is as written, and the "
+			    "disklabel in sector %llu is there\n",
+			    now->table == DT_TAB_GPT ? "GPT" : "MBR",
+			    (unsigned long long)now->labelsect);
+			*next = *now;
+		} else if (wo || wl) {
 			if (read_now(r, &s, now, err, sizeof(err)) == -1)
 				goto out;
 			if (!dt_tables_equal(next, now, why, sizeof(why))) {
@@ -2981,6 +3061,9 @@ dt_apply(struct dt_run *r, struct dt_disk *base, const struct dt_queue *q)
 				goto out;
 			}
 			printf("   read back: the tables are as written\n");
+			if (op.kind == DT_OP_RECOVER && recover_check(&s, &op, 1,
+			    err, sizeof(err)) == -1)
+				goto out;
 		}
 
 		/* The move is done when the tables show the new place. */

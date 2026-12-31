@@ -1,0 +1,24 @@
+ disktool  lost-gpt.img  512.0M  new GPT
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x EFI SxOpenBSD                                                                x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ dlq found on lost-gpt.img: 4, in the whole disk (512.0M) qqqqqqqqqqqqqqqqqqqk
+ Gx                                                                          x
+ Gx > GPT        sectors 1 to 1048575  512.0M                                x
+  x   fat32      sectors 64 to 81983  40.0M  "EFISYS"                        x
+  x   ffs2       sectors 81984 to 147519  32.0M                              x
+  x   disklabel  sectors 81984 to 1048542  472.0M                            x
+  x                                                                          x
+  x 2 entries; the primary header is damaged, and the backup header in       x
+  x   sector 1048575 holds them                                              x
+  x in the queue now                                                         x
+  x                                                                          x
+  x                                                                          x
+  mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: recover   esc: close qj
+
+
+
+ queue (3): init gpt; recover gpt0 at=64 size=81920 found=fat32 typ...  preview
+ queued: init gpt, and 2 more lines
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

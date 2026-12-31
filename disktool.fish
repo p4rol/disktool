@@ -32,6 +32,8 @@ function __disktool_optstring
             echo f:nS:
         case resume
             echo f:
+        case find
+            echo af:S:
     end
 end
 
@@ -43,7 +45,7 @@ function __disktool_parse
     set -l words (commandline -xpc)
     set -l command
     set -l i 2
-    if contains -- "$words[2]" show apply restore resume
+    if contains -- "$words[2]" show apply restore resume find
         set command $words[2]
         set i 3
     end
@@ -144,10 +146,12 @@ complete -c disktool -n __disktool_first -a show -d 'print the disks as text'
 complete -c disktool -n __disktool_first -a apply -d 'check and apply the operations of a FILE'
 complete -c disktool -n __disktool_first -a restore -d 'put back the tables of a backup'
 complete -c disktool -n __disktool_first -a resume -d 'finish a move that was stopped, or put it back'
+complete -c disktool -n __disktool_first -a find -d 'look for lost partitions, and print the lines that bring them back'
 
 # The options of the commands
-complete -c disktool -n '__disktool_using "" show apply resume' -s f -r -F -d 'a disk image'
-complete -c disktool -n '__disktool_using "" show apply' -s S -x -a '512 4096' -d 'the sector size of the disk image'
+complete -c disktool -n '__disktool_using "" show apply resume find' -s f -r -F -d 'a disk image'
+complete -c disktool -n '__disktool_using "" show apply find' -s S -x -a '512 4096' -d 'the sector size of the disk image'
+complete -c disktool -n '__disktool_using find' -s a -d 'read the whole disk, not only the free space'
 complete -c disktool -n '__disktool_using show' -s v -d 'more about each partition'
 complete -c disktool -n '__disktool_using apply' -s n -d 'check and print the steps, but write nothing'
 
@@ -157,6 +161,7 @@ complete -c disktool -n '__disktool_disks_of show' -a '(__disktool_disks)'
 complete -c disktool -n '__disktool_args apply no 0' -a '(__disktool_disks)'
 complete -c disktool -n '__disktool_args apply no 1' -F -d FILE
 complete -c disktool -n '__disktool_args apply yes 0' -F -d FILE
+complete -c disktool -n '__disktool_args find no 0' -a '(__disktool_disks)'
 complete -c disktool -n '__disktool_args restore any 0' -a '(__disktool_backups)'
 complete -c disktool -n '__disktool_args restore any 0' -a '(__fish_complete_directories)'
 complete -c disktool -n '__disktool_args restore any 1' -a '(__disktool_disks)'

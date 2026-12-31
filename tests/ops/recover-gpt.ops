@@ -1,0 +1,6 @@
+# image: lost-gpt
+# recover: a new GPT with the entries of the backup header, as disktool
+# find gives them.
+init gpt
+recover gpt0 at=64 size=81920 found=fat32 type=efi name="EFI"
+recover gpt1 at=81984 size=966559 found=disklabel type=openbsd name="OpenBSD"

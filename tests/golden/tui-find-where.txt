@@ -1,0 +1,24 @@
+ disktool  lost-letter.img  1.0G  MBR  duid 2222222222222222
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x ax    xe x                                                                   x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                      1.0G                 MBR
+ MBR 3*  A6 OpenBSD                     1024.0M                 disklabel
+   a     4.2BSD        ffs2               32.0M  324.0K   31.6M
+   free                                   64.0M
+   e    lq find lost partitions qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+   free x                                                              x
+   c    x The quick search reads a few sectors at each place where a   x
+        x   partition can start. Where?                                x
+        x                                                              x
+        mqqqqqqqq f: the free space   w: the whole disk   esc: cancel qj
+
+
+
+
+
+
+ queue: empty                                                           preview
+ disk: MBR; 2097152 sectors of 512 bytes; no warnings
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

@@ -44,6 +44,11 @@
 .Op Fl f Ar image | Ar disk
 .Op Cm finish | back
 .Nm disktool
+.Cm find
+.Op Fl a
+.Op Fl S Ar sector-size
+.Brq Fl f Ar image | Ar disk
+.Nm disktool
 .Fl V
 .Sh DESCRIPTION
 .Nm
@@ -61,6 +66,10 @@ A disk image is a file that holds a whole disk.
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
+.It Fl a
+For
+.Cm find :
+read the whole disk, not only the free space.
 .It Fl f Ar image
 Read the disk image
 .Ar image .
@@ -135,6 +144,27 @@ Show the move that was stopped, and which part of the disk holds what.
 copies the rest of the data and writes the tables.
 .Cm back
 puts back the pieces that were copied, and the tables do not change.
+.It Xo
+.Cm find
+.Op Fl a
+.Op Fl S Ar sector-size
+.Brq Fl f Ar image | Ar disk
+.Xc
+Look for lost partitions: a filesystem, a disklabel or a GPT that no
+entry or letter holds.
+It reads the free space, or the whole disk with
+.Fl a ,
+and writes nothing.
+It reads the start of each 1M, and the places where the installers start
+a partition.
+For each find, it prints what it is, where it is, and the
+.Cm recover
+lines that bring it back.
+When it cannot bring it back, it says why.
+Put the lines in a
+.Ar file
+for
+.Cm apply .
 .El
 .Pp
 While a move is stopped,
@@ -195,6 +225,18 @@ another disk.
 .It t
 The type, and the flags of an entry.
 On the disk row, a new DUID.
+.It L
+Find lost partitions, as
+.Cm find
+does.
+It asks first if it reads the free space or the whole disk.
+A box shows how far it is; escape stops it.
+The list shows each find, and what Enter puts in the queue.
+Enter on a find puts
+.Cm recover
+in the queue, and the list stays open.
+For a GPT, it asks first, then puts in a new GPT and an entry for each
+partition.
 .It m
 The mount point, for
 .Pa /etc/fstab .
@@ -404,6 +446,33 @@ It also refuses an ext2 with metadata_csum and no metadata_csum_seed, or
 with uninit_bg.
 Their checksums use the UUID, and tune2fs writes each one again: more
 than a backup holds.
+.It Xo
+.Cm recover Ar partition
+.Cm at= Ns Ar sector
+.Cm size= Ns Ar size
+.Cm found= Ns Ar kind
+.Op Cm type= Ns Ar type
+.Op Cm name= Ns Ar name
+.Xc
+An entry or a letter at the place of a lost filesystem or disklabel, with
+no format.
+.Cm find
+prints these lines.
+The kind is
+.Cm ffs1 , ffs2 , fat12 , fat16 , fat32 , ext2 , ext3 , ext4
+or
+.Cm disklabel .
+.Cm type=
+and
+.Cm name=
+are for an entry; with no
+.Cm type= ,
+the type follows the kind.
+An FFS goes in a letter, and a disklabel in an OpenBSD entry.
+Before Apply writes, it reads the sector again.
+When the find is not there now, Apply writes nothing.
+Only the tables change: the data stays as it is.
+The letters of a found disklabel show after Apply.
 .It Cm check Ar partition Op Cm repair=yes
 Check the filesystem.
 With

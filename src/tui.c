@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "disktool.h"
@@ -670,6 +671,10 @@ static const char *help_text[] = {
 	"e: a new label for a FAT or ext2 filesystem, with no format, and a "
 	    "new UUID or volume ID",
 	"t: type and flags; on the disk row: a new DUID",
+	"L: find lost partitions: filesystems, a disklabel or a GPT that no "
+	    "entry holds, in the free space or on the whole disk. It only "
+	    "reads. Enter on a find puts recover in the queue: an entry or a "
+	    "letter at its place, with no format",
 	"m: mount point (for /etc/fstab)",
 	"o: mount or unmount now; on swap, swap on or off. Only when the "
 	    "queue of the disk is empty",
@@ -2224,6 +2229,257 @@ act_softraid(struct tui *t)
 	}
 }
 
+/* Find (Phase 13). */
+
+struct finding {
+	struct tui	*t;
+	const char	*name;
+	struct timespec	 last;
+	int		 shown;		/* the box is on the screen */
+};
+
+/* The box of the search: how far it is. Esc or q stops it. */
+static int
+find_progress(uint64_t done, uint64_t total, int found, void *arg)
+{
+	struct finding *fg = arg;
+	struct timespec now;
+	char hd[16], ht[16], line[DT_INFOLEN];
+	int ch, w, y0, x0, pct;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	if (fg->shown && (now.tv_sec - fg->last.tv_sec) * 1000 +
+	    (now.tv_nsec - fg->last.tv_nsec) / 1000000 < 200 && done < total)
+		return 0;
+	fg->last = now;
+	if (!fg->shown) {
+		draw(fg->t);
+		fg->shown = 1;
+	}
+	if (!too_small()) {
+		pct = total == 0 ? 100 : (int)(done * 100 / total);
+		dt_human(done * view(fg->t)->secsize, hd, sizeof(hd));
+		dt_human(total * view(fg->t)->secsize, ht, sizeof(ht));
+		snprintf(line, sizeof(line), "%d%%, %s of %s, %d found", pct, hd,
+		    ht, found);
+		w = 56;
+		y0 = (LINES - 5) / 2;
+		x0 = (COLS - w) / 2;
+		draw_box(y0, x0, 5, w, fg->name);
+		mvaddnstr(y0 + 2, x0 + 2, line, w - 4);
+		mvaddstr(y0 + 4, x0 + w - 13, " esc: stop ");
+		move(LINES - 1, COLS - 1);
+		refresh();
+	}
+	nodelay(stdscr, TRUE);
+	ch = getch();
+	nodelay(stdscr, FALSE);
+	return ch == KEY_ESC || ch == 'q';
+}
+
+/* The line of find i in the list. */
+static void
+find_item(const struct dt_disk *d, const struct dt_found *f, char *buf,
+    size_t size)
+{
+	char hs[16];
+
+	dt_human(f->size * d->secsize, hs, sizeof(hs));
+	snprintf(buf, size, "%-10s sectors %llu to %llu  %s%s%s%s",
+	    dt_found_name(f), (unsigned long long)f->start,
+	    (unsigned long long)(f->start + f->size - 1), hs,
+	    f->label[0] != '\0' ? "  \"" : "", f->label,
+	    f->label[0] != '\0' ? "\"" : "");
+}
+
+/*
+ * The list of the finds. Enter puts the lines that recover the selected
+ * one in the queue; the list stays, and shows what the queue holds now.
+ */
+static void
+find_list(struct tui *t, struct dt_finds *fd, const char *title,
+    char (*lines)[DT_INFOLEN], int max)
+{
+	static char in[2][DT_INFOLEN], out[8][DT_INFOLEN];
+	static const char foot[] = " enter: recover   esc: close ";
+	char item[DT_INFOLEN], err[256];
+	struct dt_queue *q = &t->q[t->cur];
+	int ch, i, n, k, w, h, y0, x0, sel = 0, top = 0, body, was;
+
+	for (;;) {
+		draw(t);
+		if (too_small())
+			goto key;
+		w = COLS - 4 < 96 ? COLS - 4 : 96;
+		body = fd->n;
+		if (body > LINES - 12)
+			body = LINES - 12;
+		h = body + 9;
+		y0 = (LINES - h) / 2;
+		x0 = (COLS - w) / 2;
+		if (sel < top)
+			top = sel;
+		if (sel >= top + body)
+			top = sel - body + 1;
+		draw_box(y0, x0, h, w, title);
+		for (i = 0; i < body && top + i < fd->n; i++) {
+			find_item(&t->pv[t->cur], &fd->f[top + i], item,
+			    sizeof(item));
+			snprintf(in[0], DT_INFOLEN, "%c %s", top + i == sel ?
+			    '>' : ' ', item);
+			if (top + i == sel)
+				attron(sel_attr(t));
+			put(y0 + 2 + i, x0 + 2, w - 4, in[0]);
+			if (top + i == sel)
+				attroff(sel_attr(t));
+		}
+		/*
+		 * The selected find: more about it, and what enter does, two
+		 * lines each at most.
+		 */
+		snprintf(in[0], DT_INFOLEN, "%s", fd->f[sel].text);
+		if (dt_found_held(&t->pv[t->cur], &fd->f[sel]))
+			snprintf(in[1], DT_INFOLEN, "%s", "in the queue now");
+		else if ((n = dt_recover_lines(&t->pv[t->cur], fd, sel, lines,
+		    max)) == -1)
+			snprintf(in[1], DT_INFOLEN, "no recover: %s", lines[0]);
+		else if (n == 1)
+			snprintf(in[1], DT_INFOLEN, "enter queues: %s", lines[0]);
+		else
+			snprintf(in[1], DT_INFOLEN, "enter queues %d lines: %s, "
+			    "and a line for each entry", n, lines[0]);
+		for (k = 0; k < 2; k++) {
+			n = in[k][0] == '\0' ? 0 : wrap(&in[k], 1, w - 4, out, 2);
+			for (i = 0; i < 2; i++)
+				put(y0 + h - 6 + 2 * k + i, x0 + 2, w - 4,
+				    i < n ? out[i] : "");
+		}
+		mvaddstr(y0 + h - 1, x0 + w - 2 - (int)strlen(foot), foot);
+		move(LINES - 1, COLS - 1);
+		refresh();
+key:
+		switch (ch = getch()) {
+		case KEY_UP: case 'k':
+			if (sel > 0)
+				sel--;
+			break;
+		case KEY_DOWN: case 'j':
+			if (sel < fd->n - 1)
+				sel++;
+			break;
+		case KEY_HOME:
+			sel = 0;
+			break;
+		case KEY_END:
+			sel = fd->n - 1;
+			break;
+		case '\n': case '\r': case KEY_ENTER:
+			if (dt_found_held(&t->pv[t->cur], &fd->f[sel]))
+				break;
+			if ((n = dt_recover_lines(&t->pv[t->cur], fd, sel,
+			    lines, max)) == -1)
+				break;
+			if (n > 1 && !ask(t, "recover the GPT", "init gpt "
+			    "replaces the table of the disk with a new GPT, "
+			    "and a line for each entry of the GPT that find saw "
+			    "puts it back. Put them in the queue?"))
+				break;
+			was = q->n;
+			for (k = 0; k < n; k++)
+				if (queue_line(t, lines[k], err, sizeof(err)) == -1)
+					break;
+			if (k < n) {
+				q->n = was;
+				dt_queue_preview(q, &t->pv[t->cur]);
+				load_rows(t);
+				message(t, 1, "%s", err);
+				return;
+			}
+			if (n > 1)
+				message(t, 0, "queued: %s, and %d more lines",
+				    lines[0], n - 1);
+			break;
+		case CTRL('l'):
+			clearok(curscr, TRUE);
+			break;
+		case KEY_ESC: case 'q':
+			return;
+		default:
+			break;
+		}
+	}
+}
+
+/*
+ * L: the quick search for lost partitions, in the free space of the disk
+ * as it is now, or on the whole disk (the question has no default). It only
+ * reads; the finds go in a list.
+ */
+static void
+act_find(struct tui *t)
+{
+	static char lines[129][DT_INFOLEN];
+	static char msg[2][DT_INFOLEN];
+	struct dt_disk *d = &t->disks[t->cur];
+	struct dt_finds *fd;
+	struct finding fg;
+	struct dt_src src;
+	char err[256], title[128], hs[16];
+	int ch, whole, rc;
+
+	if (d->unplugged) {
+		message(t, 1, "%s is not plugged in: find reads the disk",
+		    base(d->name));
+		return;
+	}
+	ch = choose(t, "find lost partitions", "The quick search reads a "
+	    "few sectors at each place where a partition can start. Where?",
+	    " f: the free space   w: the whole disk   esc: cancel ", "fw");
+	if (ch == 0)
+		return;
+	whole = ch == 'w';
+	if ((d->image ? dt_open_image(d->name, d->secsize, &src, err,
+	    sizeof(err)) : dt_open_disk(d->name, &src, err, sizeof(err))) == -1) {
+		message(t, 1, "%s", err);
+		return;
+	}
+	if ((fd = malloc(sizeof(*fd))) == NULL) {
+		dt_close(&src);
+		message(t, 1, "%s", "out of memory");
+		return;
+	}
+	memset(&fg, 0, sizeof(fg));
+	fg.t = t;
+	snprintf(title, sizeof(title), "find on %s", base(d->name));
+	fg.name = title;
+	rc = dt_find(&src, d, whole, find_progress, &fg, fd);
+	dt_close(&src);
+	if (rc == -1) {
+		free(fd);
+		message(t, 1, "%s", "out of memory");
+		return;
+	}
+	dt_human(fd->looked * d->secsize, hs, sizeof(hs));
+	if (fd->n == 0) {
+		snprintf(msg[0], DT_INFOLEN, "%s %s of %s (%s): no filesystem, "
+		    "disklabel or GPT starts where the quick search looks.",
+		    fd->stopped ? "Stopped in" : "Nothing found in",
+		    whole ? "the whole disk" : "the free space", base(d->name),
+		    hs);
+		snprintf(msg[1], DT_INFOLEN, "%s", whole ? "" : "w after L "
+		    "searches the whole disk.");
+		dialogue(t, "find", msg, whole ? 1 : 2, NULL);
+		free(fd);
+		return;
+	}
+	snprintf(title, sizeof(title), "found on %s: %d%s, in %s (%s)%s",
+	    base(d->name), fd->n, fd->more > 0 ? " and more" : "", whole ?
+	    "the whole disk" : "the free space", hs, fd->stopped ?
+	    ", stopped" : "");
+	find_list(t, fd, title, lines, 129);
+	free(fd);
+}
+
 static void
 act_save(struct tui *t)
 {
@@ -3227,6 +3483,10 @@ dt_tui(struct dt_disk *disks, int ndisks, int watch)
 		case 't':
 			if (editable(&t))
 				act_type(&t);
+			break;
+		case 'L':
+			if (editable(&t))
+				act_find(&t);
 			break;
 		case 'm':
 			if (editable(&t))

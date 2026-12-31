@@ -1,0 +1,27 @@
+lost-gpt.img: 1048576 sectors of 512 bytes (512.0M), no table
+
+  no disklabel (looked in sector 1)
+
+lost-gpt.img: 4 found in the free space, 512.0M (512 places read)
+  GPT        sectors 1 to 1048575 (512.0M), 2 entries; the primary header is damaged, and the backup header in sector 1048575 holds them
+      init gpt
+      recover gpt0 at=64 size=81920 found=fat32 type=efi name="EFI"
+      recover gpt1 at=81984 size=966559 found=disklabel type=openbsd name="OpenBSD"
+  fat32      sectors 64 to 81983 (40.0M), label "EFISYS", volume ID 3232-3232
+      the lines above bring it back
+  ffs2       sectors 81984 to 147519 (32.0M)
+      no recover: the disklabel of the recovered OpenBSD partition shows after Apply: apply the queue first
+  disklabel  sectors 81984 to 1048542 (472.0M), 1 letter, DUID 5555555555555555
+      the lines above bring it back
+
+lost-gpt.img: 4 found in the whole disk, 512.0M (512 places read)
+  GPT        sectors 1 to 1048575 (512.0M), 2 entries; the primary header is damaged, and the backup header in sector 1048575 holds them
+      init gpt
+      recover gpt0 at=64 size=81920 found=fat32 type=efi name="EFI"
+      recover gpt1 at=81984 size=966559 found=disklabel type=openbsd name="OpenBSD"
+  fat32      sectors 64 to 81983 (40.0M), label "EFISYS", volume ID 3232-3232
+      the lines above bring it back
+  ffs2       sectors 81984 to 147519 (32.0M)
+      no recover: the disklabel of the recovered OpenBSD partition shows after Apply: apply the queue first
+  disklabel  sectors 81984 to 1048542 (472.0M), 1 letter, DUID 5555555555555555
+      the lines above bring it back

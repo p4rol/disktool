@@ -190,9 +190,65 @@ then
 	fail=$((fail + 1))
 fi
 
+# recover on copies of the images, for real (Phase 13). rec IMAGE FILE
+# WHAT: Apply runs FILE on a copy of IMAGE, r.img; then rec.out holds what
+# it printed. WHAT names the check, for a failure.
+rec() {
+	n=$((n + 1))
+	cp "$tmp/img/$1.img" "$tmp/r.img"
+	rm -rf "$tmp/r.img.disktool"
+	echo r.img | ./disktool apply -f "$tmp/r.img" "tests/ops/$2.ops" \
+	    >"$tmp/rec.out" 2>&1
+}
+recfail() {
+	echo "FAIL recover: $1:" >&2
+	cat "$tmp/rec.out" >&2
+	./disktool show -f "$tmp/r.img" >&2
+	fail=$((fail + 1))
+}
+# The letters come back with their data. Apply writes the disklabel
+# sector only (sector 65: bytes 33281 to 33792, as cmp counts them).
+rec lost-letter recover-letters
+if ! grep -q 'read: the ffs1 at sector 65600 is there' "$tmp/rec.out" ||
+    ! grep -q 'read back: f holds the ext2, as it was' "$tmp/rec.out" ||
+    [ "$(cmp -l "$tmp/img/lost-letter.img" "$tmp/r.img" |
+    awk '$1 <= 33280 || $1 > 33792' | wc -l)" -ne 0 ] ||
+    ! ./disktool show -f "$tmp/r.img" |
+    grep -Eq '^  d +MSDOS +262208 .* fat16'; then
+	recfail "the letters of lost-letter"
+fi
+# A filesystem that is gone before the write: Apply stops, and the image
+# is as it was.
+cp "$tmp/img/lost-letter.img" "$tmp/gone.img"
+dd if=/dev/zero of="$tmp/gone.img" bs=512 seek=65616 count=16 \
+    conv=notrunc 2>/dev/null
+cp "$tmp/gone.img" "$tmp/img/lost-gone.img"
+rec lost-gone recover-letters
+if ! grep -q 'the ffs1 at sector 65600 is not there now (no filesystem): '\
+'nothing is written' "$tmp/rec.out" || ! cmp -s "$tmp/gone.img" "$tmp/r.img"
+then
+	recfail "a filesystem that is gone"
+fi
+rm -f "$tmp/img/lost-gone.img" "$tmp/gone.img"
+# The OpenBSD entry comes back, and the kernel shows its disklabel.
+rec lost-openbsd recover-openbsd
+if ! grep -q 'the disklabel in sector 83969 is there' "$tmp/rec.out" ||
+    ! ./disktool show -f "$tmp/r.img" | grep -Eq '^  a +4\.2BSD +83968 .* ffs2'
+then
+	recfail "the OpenBSD entry of lost-openbsd"
+fi
+# A new GPT with the entries of the backup header.
+rec lost-gpt recover-gpt
+if ! grep -q 'the disklabel in sector 81985 is there' "$tmp/rec.out" ||
+    ! ./disktool show -f "$tmp/r.img" | grep -Eq '^  0 +EFI System +64 .* fat32' ||
+    ! ./disktool show -f "$tmp/r.img" | grep -Eq '^  a +4\.2BSD +81984 .* ffs2'
+then
+	recfail "the GPT of lost-gpt"
+fi
+
 if [ "$gold" -eq 1 ]; then
 	[ "$fail" -eq 0 ] || exit 1
-	echo "test_ops: wrote $((n - 7)) golden files"
+	echo "test_ops: wrote $((n - 11)) golden files"
 	exit 0
 fi
 if [ "$fail" -ne 0 ]; then

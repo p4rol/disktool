@@ -1,0 +1,5 @@
+# image: lost-openbsd
+# recover: the disklabel of the recovered entry shows after Apply; a new
+# letter before that would make a new disklabel over it.
+recover mbr1 at=83968 size=964608 found=disklabel
+create b size=64M fs=ffs2

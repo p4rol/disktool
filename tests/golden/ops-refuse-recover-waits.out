@@ -1,0 +1,2 @@
+disktool: refuse-recover-waits.ops:5: create b size=64M fs=ffs2: the disklabel of the recovered OpenBSD partition shows after Apply: apply the queue first
+exit 1

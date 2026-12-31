@@ -30,6 +30,7 @@ disktool is C99, for OpenBSD only, with base curses. `-Werror` is on.
 | `src/model.c` | Reads one disk into the model, and checks it: overlaps, stale letters, free space. |
 | `src/fsinfo.c` | Reads the superblock of FFS, FAT and ext2: kind, size, space used, label. |
 | `src/use.c` | What is in use: mounts (getfsstat), swap (swapctl), softraid (bio). |
+| `src/find.c` | `disktool find` and the `L` key: reads the free space or the whole disk for lost filesystems, disklabels and GPTs. No writes. |
 | `src/softraid.c` | Reads the softraid metadata of a chunk, and asks the kernel for the volumes. |
 | `src/ops.c` | Parses an operation, checks it against the model, changes the model, and gives its steps as text. No I/O. |
 | `src/auto.c` | The automatic layout of `disklabel -A`, from `editor.c` of OpenBSD 8.0. |
@@ -175,6 +176,7 @@ spare disk of the VM that they name; never the disk of `/`.
 | `tests/root/test_duid.sh` | A new DUID: disklabel, `hw.disknames` and fstab; restore; refusals. |
 | `tests/root/test_mount.sh` | Mount and unmount from the screen, in tmux(1): busy, read-only, swap. |
 | `tests/root/test_uuid.sh` | A new UUID for ext2 of newfs_ext2fs and of mke2fs, and a new volume ID for FAT16 and FAT32, with files: each copy of the superblock; restore and restore.sh; refusals. |
+| `tests/root/test_find.sh` | Find and recover an FFS2, an ext2 and a FAT16 that were deleted, with files: the same sums, and the checks pass; a find that is gone stops Apply. |
 | `tests/root/test_hotplug.sh` | Disks plugged in and unplugged under the screen, in tmux(1): new tabs, unplugged queues, the same disk and a different disk back. |
 
 Each bug that is fixed gets a test that fails without the fix.

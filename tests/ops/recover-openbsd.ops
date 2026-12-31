@@ -1,0 +1,3 @@
+# image: lost-openbsd
+# recover: the OpenBSD entry comes back, and its disklabel with it.
+recover mbr1 at=83968 size=964608 found=disklabel

@@ -27,8 +27,9 @@ WARNFLAGS=	-std=c99 -Wall -Wextra -Wpedantic -Wshadow -Wpointer-arith \
 		-Wformat=2 -Werror
 ALL_CFLAGS=	$(WARNFLAGS) $(CFLAGS) -Isrc
 
-LIBSRCS=	src/auto.c src/exec.c src/fsinfo.c src/gpt.c src/io.c src/label.c \
-		src/mbr.c src/model.c src/move.c src/ops.c src/progress.c \
+LIBSRCS=	src/auto.c src/exec.c src/find.c src/fsinfo.c src/gpt.c src/io.c \
+		src/label.c src/mbr.c src/model.c src/move.c src/ops.c \
+		src/progress.c \
 		src/show.c src/softraid.c src/use.c src/util.c src/view.c \
 		src/watch.c src/write.c
 SRCS=		src/main.c src/tui.c $(LIBSRCS)
@@ -94,6 +95,7 @@ test-root: $(PROG) disktool-test tests/mkimg
 	sh tests/root/test_mount.sh
 	sh tests/root/test_hotplug.sh
 	sh tests/root/test_uuid.sh
+	sh tests/root/test_find.sh
 
 install: $(PROG)
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man8 \

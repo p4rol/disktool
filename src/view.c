@@ -53,7 +53,9 @@ note(char *buf, size_t size, const char *fmt, ...)
 static void
 plan_note(char *buf, size_t size, int plan, int planfs)
 {
-	if ((plan & DT_PLAN_NEW) && (plan & DT_PLAN_FORMAT))
+	if (plan & DT_PLAN_RECOVER)
+		note(buf, size, "%s", "queued: recovered, with no format");
+	else if ((plan & DT_PLAN_NEW) && (plan & DT_PLAN_FORMAT))
 		note(buf, size, "queued: new, with %s", dt_fs_name(planfs));
 	else if (plan & DT_PLAN_COPY)
 		note(buf, size, "%s", "queued: new, a copy with the data");
@@ -132,6 +134,7 @@ dt_outer_notes(const struct dt_disk *d, int i, char *buf, size_t size)
 		note(buf, size, "name \"%s\"", o->name);
 	if (o->openbsd)
 		note(buf, size, "%s", d->haslabel ? "holds the disklabel" :
+		    d->labelback ? "its disklabel shows after Apply" :
 		    "no disklabel");
 	if (o->letter != 0)
 		note(buf, size, "letter %c in the disklabel", o->letter);
@@ -457,7 +460,9 @@ dt_row_fs(const struct dt_disk *d, const struct dt_row *r)
 static int
 plan_flag(char *buf, size_t size, int plan, int planfs)
 {
-	if ((plan & DT_PLAN_NEW) && (plan & DT_PLAN_FORMAT))
+	if (plan & DT_PLAN_RECOVER)
+		snprintf(buf, size, "%s", "recovered");
+	else if ((plan & DT_PLAN_NEW) && (plan & DT_PLAN_FORMAT))
 		snprintf(buf, size, "new %s", dt_fs_name(planfs));
 	else if (plan & DT_PLAN_COPY)
 		snprintf(buf, size, "%s", "copy");

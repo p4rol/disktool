@@ -1,0 +1,34 @@
+lost-entry.img: 2 operations from recover-entries.ops; nothing is written
+Before it writes, Apply saves the tables of lost-entry.img in /var/backups/disktool/.
+
+1. recover gpt0 at=64 size=81920 found=fat32 type=efi name="EFI"
+   read sector 64 again: the fat32 that find saw must be there, or Apply stops before it writes
+   GPT: add entry 0: sectors 64 to 81983 (40.0M), type EFI System, name "EFI"
+   disklabel: add i for GPT entry 0, the device to mount it
+   no format: the fat32 and its data stay as they are
+
+2. recover gpt2 at=573504 size=65536 found=ext2
+   read sector 573504 again: the ext2 that find saw must be there, or Apply stops before it writes
+   GPT: add entry 2: sectors 573504 to 639039 (32.0M), type Linux filesystem
+   disklabel: add j for GPT entry 2, the device to mount it
+   no format: the ext2 and its data stay as they are
+
+The disk after the queue:
+
+lost-entry.img: 1048576 sectors of 512 bytes (512.0M), GPT
+  duid 3333333333333333
+
+  GPT  type                       start         size           fs     notes
+  0    EFI System                    64        81920    40.0M  fat32  queued: recovered, with no format; name "EFI"; letter i in the disklabel
+  1    OpenBSD                    81984       491520   240.0M         name "OpenBSD"; holds the disklabel
+  2    Linux filesystem          573504        65536    32.0M  ext2   queued: recovered, with no format; letter j in the disklabel
+  free                           639040       409503   200.0M
+
+  disklabel in sector 81985: OpenBSD area 81984 to 573504 (240.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD         81984        65536    32.0M  ffs2     324.0K    31.6M
+  c    unused             0      1048576   512.0M
+  i    MSDOS             64        81920    40.0M                                         queued: new; from GPT 0
+  j    ext2fs        573504        65536    32.0M                                         queued: new; from GPT 2
+  free               147520       425984   208.0M
+exit 0

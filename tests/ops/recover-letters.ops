@@ -1,0 +1,6 @@
+# image: lost-letter
+# recover (Phase 13): the three letters that disktool find shows, each at
+# its place, with no format.
+recover b at=65600 size=65536 found=ffs1
+recover d at=262208 size=65536 found=fat16
+recover f at=1050624 size=65536 found=ext2

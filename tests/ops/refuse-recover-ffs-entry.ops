@@ -1,0 +1,3 @@
+# image: lost-entry
+# recover: an FFS goes in a disklabel letter, not in a GPT entry.
+recover gpt0 at=64 size=81920 found=ffs2

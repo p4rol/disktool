@@ -1,0 +1,2 @@
+disktool: refuse-recover-label-letter.ops:3: recover b at=65600 size=65536 found=disklabel: a disklabel comes back with its OpenBSD partition: give mbrN or gptN
+exit 1

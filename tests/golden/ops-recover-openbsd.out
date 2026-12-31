@@ -1,0 +1,18 @@
+lost-openbsd.img: 1 operation from recover-openbsd.ops; nothing is written
+Before it writes, Apply saves the tables of lost-openbsd.img in /var/backups/disktool/.
+
+1. recover mbr1 at=83968 size=964608 found=disklabel
+   read sector 83968 again: the disklabel that find saw must be there, or Apply stops before it writes
+   MBR: add entry 1: sectors 83968 to 1048575 (471.0M), type A6 OpenBSD
+   the disklabel in sector 83969 comes back with the entry: Apply reads it after the write
+
+The disk after the queue:
+
+lost-openbsd.img: 1048576 sectors of 512 bytes (512.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  0    0C FAT32 LBA                2048        81920    40.0M  fat32  label "EFISYS"
+  1    A6 OpenBSD                 83968       964608   471.0M         queued: recovered, with no format; its disklabel shows after Apply
+
+  the disklabel in sector 83969 shows after Apply
+exit 0

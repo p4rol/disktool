@@ -1419,6 +1419,237 @@ test_uuid(void)
 }
 
 /*
+ * recover (Phase 13): the rules of the operation, the model it makes, and
+ * the lines that disktool find gives.
+ */
+static void
+test_recover(void)
+{
+	struct dt_disk *d = ops_disk();
+	struct dt_finds *fd = calloc(1, sizeof(*fd));
+	struct dt_op op;
+	char err[256], lines[4][DT_INFOLEN];
+
+	if (fd == NULL)
+		abort();
+	CHECK(dt_op_parse("recover b at=100 size=200 found=ffs2", &op, err,
+	    sizeof(err)) == 1 && op.kind == DT_OP_RECOVER &&
+	    op.found == DT_FS_FFS2);
+	CHECK(dt_op_parse("recover b at=100 size=200", &op, err,
+	    sizeof(err)) == -1 && strstr(err, "needs at=, size= and found=") !=
+	    NULL);
+	CHECK(dt_op_parse("recover b at=100 size=200 found=ntfs", &op, err,
+	    sizeof(err)) == -1 && strstr(err, "found=ntfs: give") != NULL);
+	CHECK(dt_op_parse("recover b at=100 size=200 found=ffs2 type=linux",
+	    &op, err, sizeof(err)) == -1 && strstr(err, "are for MBR and GPT")
+	    != NULL);
+	CHECK(dt_op_parse("recover b at=100 size=200 found=disklabel", &op,
+	    err, sizeof(err)) == -1 && strstr(err, "give mbrN or gptN") !=
+	    NULL);
+	CHECK(dt_op_parse("recover mbr0 at=100 size=200 found=ffs1", &op,
+	    err, sizeof(err)) == -1 && strstr(err, "an FFS goes in a "
+	    "disklabel partition") != NULL);
+
+	/* A letter in the OpenBSD entry, which has no disklabel yet. */
+	CHECK(try_op(d, "recover b at=2048 size=65536 found=ffs2", err,
+	    sizeof(err)) == 0);
+	CHECK(d->haslabel && d->part[1].letter == 'b' &&
+	    d->part[1].off == 2048 && d->part[1].size == 65536 &&
+	    d->part[1].fstype == FS_BSDFFS && d->part[1].fs.kind == DT_FS_FFS2 &&
+	    (d->part[1].plan & DT_PLAN_RECOVER) &&
+	    !(d->part[1].plan & DT_PLAN_FORMAT));
+	CHECK(try_op(d, "recover d at=2048 size=100 found=ext2", err,
+	    sizeof(err)) == -1 && strstr(err, "not in free space") != NULL);
+	free(d);
+
+	/* No table, the disklabel in sector 1, an OpenBSD area to 50000. */
+	d = new_disk(100000, 0, 50000);
+	d->table = DT_TAB_NONE;
+	d->labelsect = 1;
+	dt_disk_check(d);
+	CHECK(try_op(d, "recover d at=0 size=1000 found=ext2", err,
+	    sizeof(err)) == -1 && strstr(err, "the disklabel is in sector 1, "
+	    "inside the ext2") != NULL);
+	CHECK(try_op(d, "recover d at=60000 size=1000 found=ext2", err,
+	    sizeof(err)) == -1 && strstr(err, "outside the OpenBSD area (0 "
+	    "to 49999): recover it as an MBR or GPT entry") != NULL);
+	CHECK(try_op(d, "recover d at=0 size=1000 found=ffs2", err,
+	    sizeof(err)) == 0);
+	free(d);
+
+	/* An MBR with no OpenBSD entry: entries, and a disklabel that waits. */
+	d = ops_disk();
+	d->nouter = 0;
+	d->obsd = -1;
+	dt_disk_check(d);
+	CHECK(try_op(d, "recover a at=2048 size=1000 found=ffs2", err,
+	    sizeof(err)) == -1 && strstr(err, "no OpenBSD partition") != NULL);
+	CHECK(try_op(d, "recover mbr0 at=2048 size=81920 found=fat32", err,
+	    sizeof(err)) == 0);
+	CHECK(d->nouter == 1 && d->outer[0].mbrtype == 0x0c &&
+	    d->outerfs[0].kind == DT_FS_FAT32 &&
+	    (d->outer[0].plan & DT_PLAN_RECOVER));
+	CHECK(try_op(d, "recover mbr1 at=83968 size=100000 found=disklabel",
+	    err, sizeof(err)) == 0);
+	CHECK(d->nouter == 2 && d->outer[1].mbrtype == 0xa6 && d->obsd == 1 &&
+	    d->labelback && !d->haslabel);
+	CHECK(try_op(d, "create a size=1M", err, sizeof(err)) == -1 &&
+	    strstr(err, "shows after Apply") != NULL);
+	CHECK(try_op(d, "recover a at=90000 size=1000 found=ffs2", err,
+	    sizeof(err)) == -1 && strstr(err, "shows after Apply") != NULL);
+	CHECK(try_op(d, "recover mbr2 at=200000 size=1000 found=disklabel",
+	    err, sizeof(err)) == -1 && strstr(err, "OpenBSD partition "
+	    "already") != NULL);
+	CHECK(try_op(d, "delete mbr1", err, sizeof(err)) == 0 &&
+	    !d->labelback);
+	CHECK(try_op(d, "recover mbr1 at=83968 size=1000 found=ext4", err,
+	    sizeof(err)) == 0 && d->outer[1].mbrtype == 0x83 &&
+	    d->outerfs[1].kind == DT_FS_EXT4);
+
+	/* The lines of find: a letter that skips c; an entry; a GPT. */
+	free(d);
+	d = ops_disk();
+	fd->n = 3;
+	fd->f[0].kind = DT_FOUND_FS;
+	fd->f[0].fs = DT_FS_FFS1;
+	fd->f[0].start = 4096;
+	fd->f[0].size = 2048;
+	fd->f[1] = fd->f[0];
+	fd->f[1].fs = DT_FS_NTFS;
+	fd->f[2].kind = DT_FOUND_GPT;
+	fd->f[2].start = 1;
+	fd->ngpt = 2;
+	fd->gpt[0].index = 0;
+	fd->gpt[0].start = 64;
+	fd->gpt[0].size = 1000;
+	dt_strlcpy(fd->gpt[0].type, "C12A7328-F81F-11D2-BA4B-00A0C93EC93B",
+	    sizeof(fd->gpt[0].type));
+	dt_strlcpy(fd->gpt[0].name, "EFI", sizeof(fd->gpt[0].name));
+	fd->gptfs[0] = DT_FS_FAT32;
+	fd->gpt[1].index = 3;
+	fd->gpt[1].start = 2048;
+	fd->gpt[1].size = 1000;
+	dt_strlcpy(fd->gpt[1].type, "0657FD6D-A4AB-43C4-84E5-0933C84B4F4F",
+	    sizeof(fd->gpt[1].type));
+	fd->gptfs[1] = DT_FS_NONE;
+	CHECK(try_op(d, "recover a at=64 size=1000 found=ffs2", err,
+	    sizeof(err)) == 0);
+	CHECK(try_op(d, "create b size=1000", err, sizeof(err)) == 0);
+	CHECK(dt_recover_lines(d, fd, 0, lines, 4) == 1 &&
+	    strcmp(lines[0], "recover d at=4096 size=2048 found=ffs1") == 0);
+	CHECK(dt_recover_lines(d, fd, 1, lines, 4) == -1 &&
+	    strcmp(lines[0], "disktool does not recover ntfs") == 0);
+	CHECK(dt_recover_lines(d, fd, 2, lines, 4) == 3 &&
+	    strcmp(lines[0], "init gpt") == 0 &&
+	    strcmp(lines[1], "recover gpt0 at=64 size=1000 found=fat32 "
+	    "type=efi name=\"EFI\"") == 0 &&
+	    strcmp(lines[2], "create gpt3 at=2048 size=1000 type=swap") == 0);
+	CHECK(dt_recover_lines(d, fd, 2, lines, 2) == -1);
+	fd->f[0].start = 64;
+	CHECK(dt_found_held(d, &fd->f[0]) && !dt_found_held(d, &fd->f[2]));
+	d->table = DT_TAB_GPT;
+	CHECK(dt_found_held(d, &fd->f[2]));
+	d->table = DT_TAB_MBR;
+	fd->f[0].why[0] = 'x';
+	CHECK(dt_recover_lines(d, fd, 0, lines, 4) == -1 &&
+	    strcmp(lines[0], "x") == 0);
+	free(fd);
+	free(d);
+}
+
+static int
+stop_find(uint64_t done, uint64_t total, int found, void *arg)
+{
+	(void)done;
+	(void)total;
+	(void)found;
+	(void)arg;
+	return 1;
+}
+
+/*
+ * The quick search (Phase 13) on a small image: an ext2 superblock on a
+ * 1 MiB boundary is found, the copy of a block group is not; a disklabel
+ * with the right checksum is found, one with a wrong checksum is not.
+ */
+static void
+test_find(void)
+{
+	char path[] = "/tmp/disktool-unit.XXXXXXXXXX", err[256];
+	struct dt_disk *d = calloc(1, sizeof(*d));
+	struct dt_finds *fd = calloc(1, sizeof(*fd));
+	struct disklabel l;
+	struct dt_src s;
+	uint8_t sb[1024], sect[512];
+	int fd0;
+
+	if (d == NULL || fd == NULL)
+		abort();
+	if ((fd0 = mkstemp(path)) == -1 || ftruncate(fd0, 16 << 20) == -1)
+		abort();
+	/* ext2: 4096 blocks of 1K, all in one group. */
+	memset(sb, 0, sizeof(sb));
+	sb[0] = 64;				/* inodes */
+	sb[5] = 0x10;				/* 4096 blocks */
+	sb[20] = 1;				/* first data block */
+	sb[33] = 0x20;				/* 8192 blocks per group */
+	sb[56] = 0x53;
+	sb[57] = 0xef;
+	sb[58] = 1;				/* clean */
+	if (pwrite(fd0, sb, sizeof(sb), (2 << 20) + 1024) != sizeof(sb))
+		abort();
+	sb[90] = 1;				/* a copy: group 1 */
+	if (pwrite(fd0, sb, sizeof(sb), (4 << 20) + 1024) != sizeof(sb))
+		abort();
+	/* Disklabels for the areas from 8M and from 12M, one with a bad sum. */
+	d->secsize = 512;
+	d->nsect = 32768;
+	dt_label_default(d, &l);
+	DL_SETBSTART(&l, 16384);
+	DL_SETBEND(&l, 20480);
+	l.d_npartitions = MAXPARTITIONS;
+	DL_SETPOFFSET(&l.d_partitions[0], 16384);
+	DL_SETPSIZE(&l.d_partitions[0], 1000);
+	l.d_partitions[0].p_fstype = FS_BSDFFS;
+	dt_label_checksum(&l);
+	memset(sect, 0, sizeof(sect));
+	dt_label_sector(&l, sect, 512);
+	if (pwrite(fd0, sect, 512, (off_t)16385 * 512) != 512)
+		abort();
+	DL_SETBSTART(&l, 24576);
+	DL_SETBEND(&l, 28672);
+	dt_label_checksum(&l);
+	l.d_checksum ^= 1;
+	dt_label_sector(&l, sect, 512);
+	if (pwrite(fd0, sect, 512, (off_t)24577 * 512) != 512)
+		abort();
+	close(fd0);
+
+	if (dt_open_image(path, 512, &s, err, sizeof(err)) == -1) {
+		printf("test_find: %s\n", err);
+		abort();
+	}
+	CHECK(dt_disk_read(&s, d) == 0);
+	dt_disk_check(d);
+	CHECK(dt_find(&s, d, 0, NULL, NULL, fd) == 2);
+	CHECK(fd->f[0].kind == DT_FOUND_FS && fd->f[0].fs == DT_FS_EXT2 &&
+	    fd->f[0].start == 4096 && fd->f[0].size == 8192 &&
+	    fd->f[0].why[0] == '\0');
+	CHECK(fd->f[1].kind == DT_FOUND_LABEL && fd->f[1].start == 16384 &&
+	    fd->f[1].size == 4096 && strstr(fd->f[1].text, "1 letter,") !=
+	    NULL);
+	/* 16M: 16 places on the boundaries, and the start of the space. */
+	CHECK(fd->looked == 32768 && fd->places == 16);
+	/* The callback stops the search after the first place. */
+	CHECK(dt_find(&s, d, 1, stop_find, NULL, fd) == 0 && fd->stopped &&
+	    fd->places == 1);
+	dt_close(&s);
+	unlink(path);
+	free(fd);
+	free(d);
+}
+
+/*
  * duid (Phase 10): a new DUID is not 0 and not one of a disk of the
  * system, nothing of the disk is in use (D19), and the fstab rewrite
  * changes only the lines that name the disk by its DUID.
@@ -2902,6 +3133,8 @@ main(int argc, char *argv[])
 	test_progress();
 	test_relabel();
 	test_uuid();
+	test_recover();
+	test_find();
 	test_duid();
 	test_now();
 	test_watch();

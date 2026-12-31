@@ -1,0 +1,26 @@
+lost-gpt.img: 3 operations from recover-gpt.ops; nothing is written
+Before it writes, Apply saves the tables of lost-gpt.img in /var/backups/disktool/.
+
+1. init gpt
+   write a new GPT: a protective MBR with the boot code of /usr/mdec/mbr, usable sectors 34 to 1048542, a new disk guid
+
+2. recover gpt0 at=64 size=81920 found=fat32 type=efi name="EFI"
+   read sector 64 again: the fat32 that find saw must be there, or Apply stops before it writes
+   GPT: add entry 0: sectors 64 to 81983 (40.0M), type EFI System, name "EFI"
+   no format: the fat32 and its data stay as they are
+
+3. recover gpt1 at=81984 size=966559 found=disklabel type=openbsd name="OpenBSD"
+   read sector 81984 again: the disklabel that find saw must be there, or Apply stops before it writes
+   GPT: add entry 1: sectors 81984 to 1048542 (472.0M), type OpenBSD, name "OpenBSD"
+   the disklabel in sector 81985 comes back with the entry: Apply reads it after the write
+
+The disk after the queue:
+
+lost-gpt.img: 1048576 sectors of 512 bytes (512.0M), new GPT
+
+  GPT  type                       start         size           fs     notes
+  0    EFI System                    64        81920    40.0M  fat32  queued: recovered, with no format; name "EFI"
+  1    OpenBSD                    81984       966559   472.0M         queued: recovered, with no format; name "OpenBSD"; its disklabel shows after Apply
+
+  the disklabel in sector 81985 shows after Apply
+exit 0

@@ -1,0 +1,19 @@
+lost-openbsd.img: 1048576 sectors of 512 bytes (512.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  0    0C FAT32 LBA                2048        81920    40.0M  fat32  label "EFISYS"
+  free                            83968       964608   471.0M
+
+  no disklabel (looked in sector 1)
+
+lost-openbsd.img: 2 found in the free space, 471.0M (471 places read)
+  ffs2       sectors 83968 to 149503 (32.0M)
+      no recover: it is outside the OpenBSD area: recover the disklabel of its OpenBSD partition first
+  disklabel  sectors 83968 to 1048575 (471.0M), 1 letter, DUID 4444444444444444
+      recover mbr1 at=83968 size=964608 found=disklabel
+
+lost-openbsd.img: 2 found in the whole disk, 512.0M (512 places read)
+  ffs2       sectors 83968 to 149503 (32.0M)
+      no recover: it is outside the OpenBSD area: recover the disklabel of its OpenBSD partition first
+  disklabel  sectors 83968 to 1048575 (471.0M), 1 letter, DUID 4444444444444444
+      recover mbr1 at=83968 size=964608 found=disklabel
