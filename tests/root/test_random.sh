@@ -298,10 +298,17 @@ sums8() {
 }
 
 # once LETTER: one line of the queue names LETTER (as the partition, or as
-# the new partition of a copy).
+# the new partition of a copy), and no line names the MBR or GPT entry
+# that the letter comes from ("from GPT 2" in the disk before the queue:
+# a resize of gpt2 changes i too).
 once() {
-	[ "$(awk -v l="$1" '$2 == l || $0 ~ " to=" l "( |$)"' "$tmp/q.done" |
-	    wc -l)" -eq 1 ]
+	e=$(awk -v l="$1" '/^  disklabel in sector/ { f = 1; next }
+	    f && $1 == l && match($0, /from (GPT|MBR) [0-9]+/) {
+		split(substr($0, RSTART, RLENGTH), w, " ")
+		print tolower(w[2]) w[3]
+	    }' "$tmp/before.out")
+	[ "$(awk -v l="$1" -v e="$e" '$2 == l || (e != "" && $2 == e) ||
+	    $0 ~ " to=" l "( |$)"' "$tmp/q.done" | wc -l)" -eq 1 ]
 }
 
 # named LETTER: the queue names LETTER, or an MBR or GPT entry.
@@ -433,11 +440,13 @@ while [ "$q" -lt "$queues" ]; do
 	# source, when no other line of the queue names them.
 	if [ -s "$tmp/sums8.before" ]; then
 		sums8 "$tmp/now.out" >"$tmp/sums8.now"
+		# From a file, not a pipe: bad must count in this shell.
 		awk '$1 == "move" && $2 ~ /^[a-p]$/ { print $2, $2 }
 		    $1 == "copy" && $2 ~ /^[a-p]$/ {
 			for (i = 3; i <= NF; i++)
 				if ($i ~ /^to=[a-p]$/) print $2, substr($i, 4)
-		    }' "$tmp/q.done" | while read -r src dst; do
+		    }' "$tmp/q.done" >"$tmp/pairs"
+		while read -r src dst; do
 			once "$src" && once "$dst" || continue
 			want=$(awk -v l="$src" '$1 == l { print $2 }' \
 			    "$tmp/sums8.before")
@@ -446,7 +455,7 @@ while [ "$q" -lt "$queues" ]; do
 			[ -n "$want" ] || continue
 			[ "$want" = "$got" ] ||
 			    bad "$dst does not have the data that $src had"
-		done
+		done <"$tmp/pairs"
 	fi
 
 	# 5. fsck -n on each new filesystem in the label: the last create or
