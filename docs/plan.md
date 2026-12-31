@@ -2591,6 +2591,51 @@ starts from the disk after the move), by MBR and by EFI.
 **Spike M0 (0.5 day).** The engine with a range that holds a disklabel
 and several filesystems; how to find out that a disk boots by MBR.
 
+**Spike M0 results, 2026-12-31** (a vnd disk of 800M in the test VM: an
+MBR, the OpenBSD partition at sector 2048 with an FFS2 on a, an ext2 on
+d, a FAT16 on e, files on each, and installboot):
+
+- A move by hand works: dd of sectors 2048 to the end of e, 200M up; the
+  MBR entry to the new start (fdisk); the disklabel with each offset and
+  both bounds 409600 higher. The sums of the files are the same, and
+  fsck_ffs and fsck_msdos pass.
+- `disklabel -R` of that text gave the disk a new DUID, though the text
+  kept the old one. disktool writes the disklabel itself (as for area and
+  resize), and the read back compares the DUID.
+- A raw write over the sector of the disklabel works, through c and
+  through a; the kernel keeps its own copy of the label until it reads
+  the disk again. So the rule "the move never writes the label sector" is
+  disktool's, for safety, not the kernel's.
+- installboot puts biosboot in sector 0 of the OpenBSD partition: "eb 3c
+  90", then "OpenBSD" in bytes 3 to 9, and 55AA. biosboot holds the place
+  of /boot as a sector of the disk ("part offset 411648" in the output of
+  installboot), so it is wrong after a move. The boot code of the MBR
+  reads the start from the table, so it stays right. disktool's
+  installboot on a GPT writes no biosboot: sector 0 of the OpenBSD
+  partition is zeros there.
+- `installboot -r FOLDER DISK /usr/mdec/biosboot FOLDER/boot` keeps the
+  /boot of the disk (the same file after it), and changes 2 bytes of
+  biosboot.
+
+So the design:
+
+- What moves is one range: from the start of the entry (with sector 0,
+  biosboot) to the end of the last letter of the disklabel.
+- The copy does not blank the label sector: the new place gets a copy of
+  the old disklabel, with the same DUID. The old label sector is never
+  written while the tables show the old place. On a move to lower
+  sectors, the data that goes there is kept in the journal, and written
+  after the tables. So after a stop at any point, the disk has a
+  disklabel with its DUID: the old one, or its copy at the new place.
+- The tables: the MBR or GPT entry, then the disklabel (the bounds and
+  each own letter shifted). Letters from other entries, and c, stay.
+- A stop between the two writes leaves the entry at the new place with
+  the old letters. resume finish sees it (the journal has the old start
+  of the area), and writes the disklabel.
+- A disk boots by MBR when sector 0 of the OpenBSD partition holds
+  biosboot. Then the move runs installboot again, with the disk's own
+  /boot. With no /boot on a, it says that the disk does not boot.
+
 #### Gate G6
 
 As G2: the user watches a power cut in the middle of a move of the
