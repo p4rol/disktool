@@ -11,6 +11,7 @@ Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
    fsck_msdos -n <the letter that the kernel shows for MBR 0> (newfs_msdos can exit 0 on a bad filesystem)
 
 3. create mbr3 size=rest type=openbsd active=yes
+   disklabel: write zeros over sector 10241 if an old disklabel is there, so that the new entry does not show it
    MBR: add entry 3: sectors 10240 to 65535 (27.0M), type A6 OpenBSD, active
 
 4. create a size=50% fs=ffs1

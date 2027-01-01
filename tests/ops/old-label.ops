@@ -1,0 +1,5 @@
+# image: old-label
+# A new OpenBSD entry over an old disklabel: zeros go over it first.
+init mbr
+create mbr3 size=rest type=openbsd
+create a size=rest fs=none

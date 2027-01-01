@@ -2777,6 +2777,17 @@ filesystems in logical entries pass their checks.
   disklabel: the refusal; a disklabel: FAT16 and ext2, delete, 18 stopped
   moves over the EBR).
 
+A fault found by the user before the release, on a USB stick: after
+`init none`, an old disklabel stayed in sector 2049. A queue of `init
+mbr`, `create mbr3 size=rest type=openbsd` and a letter with FFS2 wrote
+the entry, the kernel showed the old disklabel through it, and the read
+back stopped the queue before newfs. Now `create` of an OpenBSD entry
+writes zeros over an old disklabel in the label sector before it writes
+the entry (the steps say so), and the backup holds that sector. `recover`
+is as before: it brings the disklabel back. Tests: image old-label, FILE
+old-label, a real Apply on it in test_ops, and test_apply test 14 on a
+vnd disk, which fails without the change with the user's message.
+
 ### Not phases of disktool
 
 - **arm64 on a real board.** It needs a board, such as a Raspberry Pi 4.

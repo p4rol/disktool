@@ -11,6 +11,7 @@ Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
    fsck_msdos -n <the letter that the kernel shows for GPT 0> (newfs_msdos can exit 0 on a bad filesystem)
 
 3. create gpt1 size=rest type=openbsd name=OpenBSD
+   disklabel: write zeros over sector 18433 if an old disklabel is there, so that the new entry does not show it
    GPT: add entry 1: sectors 18432 to 65502 (23.0M), type OpenBSD, name "OpenBSD"
 
 4. create a size=8M mount=/

@@ -682,6 +682,12 @@ ranges_of(const struct dt_disk *d, struct dt_backup *b)
 		snprintf(name, sizeof(name), "label-%llu.bin",
 		    (unsigned long long)d->labelsect);
 		range_add(b, name, d->labelsect, 1);
+	} else if (d->table != DT_TAB_NONE && d->obsd >= 0) {
+		/* An old disklabel there gets zeros (clear_old_label). */
+		ent = d->outer[d->obsd].start + DOS_LABELSECTOR;
+		snprintf(name, sizeof(name), "label-%llu.bin",
+		    (unsigned long long)ent);
+		range_add(b, name, ent, 1);
 	}
 	/* The extended boot records, where they are and where they go. */
 	for (i = 0; d->table == DT_TAB_MBR && i < d->nouter; i++) {
@@ -964,6 +970,55 @@ backup_queue(struct dt_run *r, const struct dt_src *s,
 }
 
 /* Table writes. */
+
+/*
+ * A new OpenBSD entry: an old disklabel in its label sector would show
+ * through it, and the disk would not be as the queue expects. Zeros go
+ * over that sector before the entry is written; the backup holds it.
+ */
+static int
+clear_old_label(const struct dt_src *s, const struct dt_disk *next,
+    char *err, size_t esize)
+{
+	struct disklabel dl;
+	uint8_t *buf;
+	uint64_t sect;
+	size_t len;
+	char id[17];
+	int k, rc = -1;
+
+	sect = next->outer[next->obsd].start + DOS_LABELSECTOR;
+	if (sect >= s->nsect)
+		return 0;
+	if ((buf = calloc(1, s->secsize)) == NULL)
+		return fail(err, esize, "%s", "out of memory");
+	if (dt_read(s, sect, 1, buf) == -1) {
+		fail(err, esize, "%s: cannot read sector %llu", s->name,
+		    (unsigned long long)sect);
+		goto done;
+	}
+	memset(&dl, 0, sizeof(dl));
+	len = s->secsize - LABELOFFSET;
+	memcpy(&dl, buf + LABELOFFSET, len < sizeof(dl) ? len : sizeof(dl));
+	if (dl.d_magic != DISKMAGIC || dl.d_magic2 != DISKMAGIC) {
+		rc = 0;
+		goto done;
+	}
+	for (k = 0; k < 8; k++)
+		snprintf(id + 2 * k, 3, "%02x", dl.d_uid[k]);
+	memset(buf, 0, s->secsize);
+	if (dt_write(s, sect, 1, buf) == -1 || fsync(s->fd) == -1) {
+		fail(err, esize, "%s: sector %llu cannot be written: %s",
+		    s->name, (unsigned long long)sect, strerror(errno));
+		goto done;
+	}
+	printf("   disklabel: wrote zeros over an old disklabel in sector %llu "
+	    "(duid %s)\n", (unsigned long long)sect, id);
+	rc = 0;
+done:
+	free(buf);
+	return rc;
+}
 
 /*
  * Does the 0xEE entry of a protective MBR cover the disk to its end? On a
@@ -3188,6 +3243,10 @@ dt_apply(struct dt_run *r, struct dt_disk *base, const struct dt_queue *q)
 			goto out;
 
 		/* 3. The tables, and 4. read them back. */
+		if (wo && op.kind == DT_OP_CREATE && now->obsd < 0 &&
+		    next->obsd >= 0 && next->table != DT_TAB_NONE &&
+		    clear_old_label(&s, next, err, sizeof(err)) == -1)
+			goto out;
 		if (wo && (write_outer(&s, now, next, op.kind == DT_OP_INIT &&
 		    r->hasmbrcode ? r->mbrcode : NULL, err, sizeof(err)) == -1 ||
 		    dt_reload(&s, err, sizeof(err)) == -1))

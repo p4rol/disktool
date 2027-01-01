@@ -1,0 +1,26 @@
+old-label.img: 3 operations from old-label.ops; nothing is written
+Before it writes, Apply saves the tables of old-label.img in /var/backups/disktool/.
+
+1. init mbr
+   write a new MBR with no entries, with the boot code of /usr/mdec/mbr
+
+2. create mbr3 size=rest type=openbsd
+   disklabel: write zeros over sector 2049 if an old disklabel is there, so that the new entry does not show it
+   MBR: add entry 3: sectors 2048 to 262143 (127.0M), type A6 OpenBSD
+
+3. create a size=rest fs=none
+   disklabel: write a new disklabel in sector 2049, OpenBSD area 2048 to 262144, with a new duid
+   disklabel: add a: offset 2048, size 260096 (127.0M), fstype 4.2BSD
+
+The disk after the queue:
+
+old-label.img: 262144 sectors of 512 bytes (128.0M), new MBR
+
+  MBR  type                       start         size           fs     notes
+  3    A6 OpenBSD                  2048       260096   127.0M         queued: new; holds the disklabel
+
+  new disklabel in sector 2049: OpenBSD area 2048 to 262144 (127.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD          2048       260096   127.0M                                         queued: new
+  c    unused             0       262144   128.0M
+exit 0

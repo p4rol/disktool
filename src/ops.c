@@ -5350,6 +5350,13 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 		} else {
 			o = &after->outer[op->slot];
 			dt_outer_type(after, op->slot, typ, sizeof(typ));
+			if (op->kind == DT_OP_CREATE && op->found == DT_FS_NONE &&
+			    before->obsd < 0 && after->obsd == op->slot)
+				n = step(out, n, max, "disklabel: write zeros "
+				    "over sector %llu if an old disklabel is "
+				    "there, so that the new entry does not show "
+				    "it", (unsigned long long)(op->off +
+				    DOS_LABELSECTOR));
 			n = step(out, n, max, "%s: add entry %d: sectors %llu to "
 			    "%llu (%s), type %s%s%s%s%s", w, o->index,
 			    (unsigned long long)op->off,

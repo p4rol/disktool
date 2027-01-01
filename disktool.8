@@ -414,6 +414,10 @@ and
 .Cm active=
 (MBR) can follow.
 The first letter makes a new disklabel.
+A new OpenBSD partition writes zeros over an old disklabel in its second
+sector first, so that the old disklabel does not come back.
+.Cm recover
+brings back an old disklabel.
 .It Cm delete Ar partition
 Delete a partition.
 The OpenBSD partition goes only when the disklabel has no letters of its own.

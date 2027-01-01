@@ -199,6 +199,22 @@ if [ "$rc" -ne 0 ] || [ "$(./disktool show -f "$tmp/l.img" |
 	fail=$((fail + 1))
 fi
 
+# A new OpenBSD entry over an old disklabel (the MBR was wiped): zeros go
+# over the old one before the entry is written, and the new disklabel
+# has a new DUID.
+n=$((n + 1))
+cp "$tmp/img/old-label.img" "$tmp/ol.img"
+if ! echo ol.img | ./disktool apply -f "$tmp/ol.img" tests/ops/old-label.ops \
+    >"$tmp/ol.out" 2>&1 ||
+    ! grep -q 'wrote zeros over an old disklabel in sector 2049 (duid 7777777777777777)' \
+    "$tmp/ol.out" || ! ./disktool show -f "$tmp/ol.img" |
+    grep -q '^  duid [0-9a-f]' || ./disktool show -f "$tmp/ol.img" |
+    grep -q '^  duid 7777777777777777$'; then
+	echo "FAIL a new OpenBSD entry over an old disklabel:" >&2
+	cat "$tmp/ol.out" >&2
+	fail=$((fail + 1))
+fi
+
 # A move of raw data on an image, for real (no filesystem, so no fsck):
 # the data is at the new place, and the journal is gone.
 n=$((n + 1))

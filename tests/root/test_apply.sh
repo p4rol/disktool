@@ -24,7 +24,8 @@
 # another program, stops the queue before it writes; the test build
 # refuses a disk that is not on its list, and the disk of /; check runs
 # fsck_ext2fs again when it stops on SIGSEGV (a fault of fsck_ext2fs), and
-# e2fsck in its place when the e2fsprogs package is there;
+# e2fsck in its place when the e2fsprogs package is there; an old
+# disklabel under a new OpenBSD entry gets zeros first;
 # and Apply from the screen (in tmux(1)) writes too.
 #
 # Needs root (doas) and changes nothing but vnd devices, /mnt and files in
@@ -517,6 +518,35 @@ for t in gpt mbr; do
 	restored "init none of a $t"
 	detach
 done
+
+# 14. A new OpenBSD entry and an FFS2 on a disk whose MBR was wiped, with
+# an old disklabel still in sector 2049: zeros go over it before the
+# entry is written, so the kernel does not show it, and newfs runs.
+# restore puts the old sector back.
+name=old-label
+n=$((n + 1))
+attach "$tmp/img/old-label.img"
+printf '%s\n' 'init mbr' 'create mbr3 size=rest type=openbsd' \
+    'create a size=rest fs=ffs2' >"$tmp/q14"
+if ! apply "$tmp/q14"; then
+	bad "apply exits non-zero"
+	cat "$tmp/apply.out" >&2
+fi
+grep -q 'wrote zeros over an old disklabel in sector 2049' "$tmp/apply.out" ||
+    bad "no zeros over the old disklabel"
+$SU ./disktool show -v "$vnd" >"$tmp/show.out"
+grep -q '^  duid 7777777777777777$' "$tmp/show.out" &&
+    bad "the old disklabel is back"
+fs a ffs2
+fsck_ok fsck_ffs a
+rule7
+echo "$vnd" | $DT restore "$(last_backup)" >"$tmp/restore.out" 2>&1 ||
+    { bad "disktool restore fails"; cat "$tmp/restore.out" >&2; }
+restored "a new OpenBSD entry over an old disklabel"
+sect() { dd if="$1" bs=512 skip=2049 count=1 2>/dev/null | sha256 -q; }
+[ "$(sect "$tmp/disk.img")" = "$(sect "$tmp/img/old-label.img")" ] ||
+    bad "restore did not put back the old disklabel sector"
+detach
 
 if [ "$fail" -ne 0 ]; then
 	echo "test_apply: $fail failures in $n tests" >&2

@@ -5,6 +5,7 @@ Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
    write a new MBR with no entries, with the boot code of /usr/mdec/mbr
 
 2. create mbr3 size=rest type=openbsd
+   disklabel: write zeros over sector 2049 if an old disklabel is there, so that the new entry does not show it
    MBR: add entry 3: sectors 2048 to 65535 (31.0M), type A6 OpenBSD
 
 3. create a size=4M fs=none
