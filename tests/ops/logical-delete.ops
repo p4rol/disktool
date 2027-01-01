@@ -1,0 +1,4 @@
+# image: mbr-logical
+# The first logical entry goes: the next one gets the extended boot
+# record at the start of the extended entry, and the number 4.
+delete mbr4

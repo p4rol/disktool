@@ -1,4 +1,3 @@
 # image: mbr-logical
-# Logical partitions are not in this release.
-check mbr0
-delete mbr4
+# Refused: the OpenBSD partition cannot be a logical entry.
+create mbr6 size=10M type=openbsd

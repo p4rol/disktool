@@ -167,6 +167,38 @@ for t in gpt mbr; do
 	fi
 done
 
+# A change of a primary entry on a disk with a bad chain of logical
+# entries: only sector 0 changes, and the chain stays as it is.
+n=$((n + 1))
+cp "$tmp/img/mbr-badchain.img" "$tmp/b.img"
+echo 'type mbr0 type=swap' >"$tmp/b.ops"
+if ! echo b.img | ./disktool apply -f "$tmp/b.img" "$tmp/b.ops" \
+    >"$tmp/b.out" 2>&1 || ! ./disktool show -f "$tmp/b.img" |
+    grep -q '^  0  *82 ' || grep -q 'extended boot record' "$tmp/b.out" ||
+    ! cmp -s "$tmp/img/mbr-badchain.img" "$tmp/b.img" 512 512; then
+	echo "FAIL type of a primary entry with a bad chain:" >&2
+	cat "$tmp/b.out" >&2
+	fail=$((fail + 1))
+fi
+
+# Logical entries on an image: a delete renumbers, a create writes a new
+# extended boot record, and restore puts back each sector as it was.
+n=$((n + 1))
+cp "$tmp/img/mbr-logical.img" "$tmp/l.img"
+printf '%s\n' 'delete mbr4' 'create mbr5 size=10M type=linux fs=none' \
+    >"$tmp/l.ops"
+echo l.img | ./disktool apply -f "$tmp/l.img" "$tmp/l.ops" >"$tmp/l.out" 2>&1
+rc=$?
+dir=$(ls -d "$tmp"/l.img.disktool/*/ 2>/dev/null | head -1)
+if [ "$rc" -ne 0 ] || [ "$(./disktool show -f "$tmp/l.img" |
+    grep -c '^  [4-9] .* logical$')" -ne 2 ] || [ -z "$dir" ] ||
+    ! echo l.img | ./disktool restore "$dir" >>"$tmp/l.out" 2>&1 ||
+    ! cmp -s "$tmp/img/mbr-logical.img" "$tmp/l.img"; then
+	echo "FAIL logical entries on an image, and restore:" >&2
+	cat "$tmp/l.out" >&2
+	fail=$((fail + 1))
+fi
+
 # A move of raw data on an image, for real (no filesystem, so no fsck):
 # the data is at the new place, and the journal is gone.
 n=$((n + 1))

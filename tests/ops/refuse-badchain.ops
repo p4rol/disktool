@@ -1,0 +1,3 @@
+# image: mbr-badchain
+# The chain is not in the order of the disk: disktool does not change it.
+delete mbr4

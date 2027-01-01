@@ -194,6 +194,7 @@ knows about the selected row.
 On the disk row, show the warnings.
 .It n
 A new partition in the selected free space.
+In free space with the note logical, a new logical entry.
 On a blank disk, a new disk in one step.
 It asks first what the disk is for.
 Data: one FFS partition, with no EFI system partition and no installboot.
@@ -353,6 +354,34 @@ With no
 .Cm at= ,
 a new partition starts at the first 1M boundary in the first free space
 where it fits.
+.Pp
+An MBR has four entries,
+.Cm mbr0
+to
+.Cm mbr3 .
+One of them can be the extended entry, which holds logical entries:
+.Cm mbr4
+and up, in the order of the disk.
+Make it with
+.Ql create mbrN size=rest type=extended ,
+then make the logical entries in it.
+Each logical entry has an extended boot record.
+The first record is at the start of the extended entry, and each other
+record is before its entry, after the entry before.
+With no
+.Cm at= ,
+a new logical entry
+.Cm mbr Ns Ar N
+goes in the free space after
+.Cm mbr Ns Ar N Ns \-1 .
+The logical entries after it get a number one higher, and after a delete,
+one lower.
+.Nm
+deletes the extended entry when it is empty, and changes only
+.Cm active=
+of it.
+A logical entry cannot be active, extended or the OpenBSD partition.
+It moves and grows only between the entries next to it.
 .Pp
 The operations are as follows:
 .Bl -tag -width Ds
@@ -579,9 +608,9 @@ The data stays on the chunks.
 A
 .Ar type
 is
-.Cm openbsd , efi , msdata , linux
-or
-.Cm swap ,
+.Cm openbsd , efi , msdata , linux , swap
+or, for an MBR,
+.Cm extended ,
 a hex MBR type, or a GPT GUID.
 An
 .Ar fs
@@ -751,6 +780,13 @@ uses
 .Xr e2fsck 8
 when the e2fsprogs package is installed.
 .Pp
-Logical and extended MBR entries can be read, but not changed.
+On a disk with no disklabel, the OpenBSD kernel shows only the first
+logical entry as a letter.
+newfs, fsck and the other tools need a letter, so
+.Nm
+refuses them for the other logical entries of such a disk.
+On a disk with a disklabel,
+.Nm
+adds a letter for the entry to the disklabel.
 .Pp
 A softraid operation needs a real disk, not a disk image.

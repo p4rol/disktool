@@ -97,6 +97,7 @@ test-root: $(PROG) disktool-test tests/mkimg
 	sh tests/root/test_uuid.sh
 	sh tests/root/test_find.sh
 	sh tests/root/test_area.sh
+	sh tests/root/test_logical.sh
 
 install: $(PROG)
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man8 \

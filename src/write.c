@@ -543,6 +543,14 @@ dt_outer_equal(const struct dt_disk *want, const struct dt_disk *got,
 			snprintf(why, size, "%s entry %d changed", w, a->index);
 			return 0;
 		}
+		if (want->table == DT_TAB_MBR && a->index >= 4 &&
+		    a->ebr != b->ebr) {
+			snprintf(why, size, "the extended boot record of logical "
+			    "entry %d is in sector %llu, not %llu", a->index,
+			    (unsigned long long)b->ebr,
+			    (unsigned long long)a->ebr);
+			return 0;
+		}
 	}
 	return 1;
 }

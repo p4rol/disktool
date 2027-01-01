@@ -37,9 +37,10 @@
  *                        a number; the slot with the higher number is the
  *                        state, and each write goes in the other slot, so
  *                        a torn write leaves the state before it;
- *   bytes 5120 to 5631   a move of the OpenBSD partition: the head of the
- *                        data for the old label sector, with its CRC; the
- *                        data comes after the room of one chunk;
+ *   bytes 5120 to 5631   a move of the OpenBSD partition or of a logical
+ *                        entry: the head of the data for the kept sector
+ *                        (the old label sector or the old EBR), with its
+ *                        CRC; the data comes after the room of one chunk;
  *   bytes 8192 to 8703   the head of the chunk in the journal, with the
  *                        CRC of its data, which comes after it.
  *
@@ -48,6 +49,11 @@
  * written while the tables show the old place. On a move to lower
  * sectors, the data that goes there waits in the journal, and
  * dt_move_saved writes it after the tables.
+ *
+ * A logical MBR entry (Phase 15) that moves to lower sectors can go over
+ * its own extended boot record, in the sector before it. The kernel and
+ * the tables read the old chain until the new one is written, so the data
+ * for that sector waits in the journal too (head line "ebr 1").
  */
 #include <sys/types.h>
 #include <sys/dkio.h>
@@ -630,6 +636,8 @@ dt_journal_start(struct dt_journal *j, char *err, size_t esize)
 	if (j->area != UINT64_MAX && n < J_HEAD)
 		n += (size_t)snprintf(buf + n, J_HEAD - n, "area %llu\nboot %d\n",
 		    (unsigned long long)j->area, j->boot);
+	if (j->ebr && n < J_HEAD)
+		n += (size_t)snprintf(buf + n, J_HEAD - n, "ebr 1\n");
 	if (n >= J_HEAD - 16 || add_crc(buf, n, J_HEAD) >= J_HEAD) {
 		free(buf);
 		return fail(err, esize, "%s", "the journal head is too long");
@@ -729,6 +737,12 @@ dt_journal_read(const char *path, struct dt_journal *j, int rw, char *err,
 		    number(head, "boot", &x) == -1 || j->keep == UINT64_MAX)
 			goto bad;
 		j->boot = x != 0;
+	}
+	/* A logical entry: keep is its old EBR. */
+	if (value(head, "ebr", v, sizeof(v)) == 0) {
+		if (j->keep == UINT64_MAX || j->area != UINT64_MAX)
+			goto bad;
+		j->ebr = 1;
 	}
 	if (number(head, "sectors", &j->nsect) == -1 ||
 	    number(head, "from", &j->src) == -1 ||
@@ -897,12 +911,21 @@ blank_label(const struct dt_src *s, uint64_t keep, uint64_t from,
 		memset(buf + (keep - from) * s->secsize, 0, s->secsize);
 }
 
-/* Does a move of the OpenBSD partition write sectors to to to + cnt - 1
- * over the old label sector? */
+/*
+ * Does a move of the OpenBSD partition write sectors to to to + cnt - 1
+ * over the old label sector, or the move of a logical entry over its old
+ * EBR (Phase 15)? The data for that sector waits in the journal.
+ */
+static int
+saves(const struct dt_journal *j)
+{
+	return j->area != UINT64_MAX || j->ebr;
+}
+
 static int
 keeps(const struct dt_journal *j, uint64_t to, uint64_t cnt)
 {
-	return j->area != UINT64_MAX && j->keep >= to && j->keep < to + cnt;
+	return saves(j) && j->keep >= to && j->keep < to + cnt;
 }
 
 /* The data for the old label sector, in the journal. */
@@ -1013,7 +1036,7 @@ one_chunk(const struct dt_src *s, struct dt_journal *j, int state,
 		return fail(err, esize, "%s: cannot read sectors %llu to %llu: "
 		    "%s", s->name, (unsigned long long)from,
 		    (unsigned long long)(from + cnt - 1), strerror(errno));
-	if (j->area == UINT64_MAX)
+	if (!saves(j))
 		blank_label(s, j->keep, from, cnt, buf);
 	else if (state == DT_J_BACK && keeps(j, from, cnt) &&
 	    !get_keep(j, buf + (j->keep - from) * s->secsize))

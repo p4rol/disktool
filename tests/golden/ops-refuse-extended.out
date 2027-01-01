@@ -1,0 +1,2 @@
+disktool: refuse-extended.ops:4: resize mbr1 size=200M: MBR entry 1 is the extended entry, which holds the logical entries: disktool deletes it when it is empty, and changes only active= of it
+exit 1

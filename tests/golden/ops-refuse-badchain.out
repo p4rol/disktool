@@ -1,0 +1,2 @@
+disktool: refuse-badchain.ops:3: delete mbr4: disktool does not change this chain of logical entries: the chain does not hold the logical entries in the order of the disk
+exit 1

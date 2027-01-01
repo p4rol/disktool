@@ -1,0 +1,28 @@
+mbr-logical.img: 1 operation from logical-delete.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-logical.img in /var/backups/disktool/.
+
+1. delete mbr4
+   MBR: delete entry 4 (sectors 65664 to 131199)
+   MBR: the extended boot record in sector 65600: logical entry 4, sectors 131264 to 196799, type 82 Linux swap; it is the last one
+   logical entries are numbered in the order of the disk: mbr5 is now mbr4
+   the ntfs filesystem in it is lost
+
+The disk after the queue:
+
+mbr-logical.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 9999999999999999
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        65536    32.0M  ext2   label "testext"
+  1    0F Extended LBA            65600       262144   128.0M
+  3*   A6 OpenBSD                327744       720832   352.0M         holds the disklabel
+  4    82 Linux swap             131264        65536    32.0M         logical
+  free                            65601        65663    32.1M         logical
+  free                           196800       130944    63.9M         logical
+
+  disklabel in sector 327745: OpenBSD area 327744 to 1048576 (352.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        327744        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               393280       655296   320.0M
+exit 0

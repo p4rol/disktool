@@ -115,7 +115,7 @@ A FILE holds one operation on each line, as the screen makes them:
 | Operation | What it does |
 |-----------|--------------|
 | `init` | A new GPT or MBR on a disk with no table; `init none` deletes a table with no entries. |
-| `create` | A new partition, with a new filesystem. |
+| `create` | A new partition, with a new filesystem. In an MBR, also the extended entry, and logical entries (`mbr4` and up) in it. |
 | `delete` | Deletes a partition. |
 | `type` | A new type or fstype. |
 | `flags` | New flags of an entry: active, name, bootable. |

@@ -101,10 +101,11 @@ show_outer(const struct dt_disk *d, int verbose)
 			    o->guid, (unsigned long long)o->attrs);
 	}
 	for (i = 0; i < d->nofree; i++)
-		line("  %-4s %-19s %12llu %12llu %8s\n", "free", "",
+		line("  %-4s %-19s %12llu %12llu %8s%s\n", "free", "",
 		    (unsigned long long)d->ofree[i].start,
 		    (unsigned long long)d->ofree[i].size,
-		    hsize(d->ofree[i].size, d->secsize, hs, sizeof(hs)));
+		    hsize(d->ofree[i].size, d->secsize, hs, sizeof(hs)),
+		    d->ofree[i].logical ? "         logical" : "");
 }
 
 static void

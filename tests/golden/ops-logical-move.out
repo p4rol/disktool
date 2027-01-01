@@ -1,0 +1,36 @@
+mbr-logical.img: 2 operations from logical-move.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-logical.img in /var/backups/disktool/.
+
+1. move mbr5 at=131202
+   move the data of MBR entry 5 (32.0M): sectors 131264 to 196799 to sectors 131202 to 196737, in pieces of 1.0M from its start
+   journal: mbr-logical.img.disktool/move.journal, after each piece; each piece goes in it first, as the move is shorter than a piece
+   the data for sector 131263 waits in the journal: that sector holds the extended boot record of MBR entry 5 until the tables show the new place
+   MBR: entry 5: sectors 131202 to 196737 (they were 131264 to 196799) (after the last piece)
+   MBR: the extended boot record in sector 65600: logical entry 4, sectors 65664 to 131199, type 07 NTFS/exFAT; the next one is in sector 131201
+   MBR: the extended boot record in sector 131201: logical entry 5, sectors 131202 to 196737, type 82 Linux swap; it is the last one
+   sector 131263: its data, from the journal
+   journal: removed
+
+2. resize mbr5 size=rest
+   MBR: entry 5: sectors 131202 to 327743 (96.0M; it was 32.0M)
+   MBR: the extended boot record in sector 65600: logical entry 4, sectors 65664 to 131199, type 07 NTFS/exFAT; the next one is in sector 131201
+   MBR: the extended boot record in sector 131201: logical entry 5, sectors 131202 to 327743, type 82 Linux swap; it is the last one
+
+The disk after the queue:
+
+mbr-logical.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 9999999999999999
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        65536    32.0M  ext2   label "testext"
+  1    0F Extended LBA            65600       262144   128.0M
+  3*   A6 OpenBSD                327744       720832   352.0M         holds the disklabel
+  4    07 NTFS/exFAT              65664        65536    32.0M  ntfs   logical
+  5    82 Linux swap             131202       196542    96.0M         queued: new size; queued: new start; logical
+
+  disklabel in sector 327745: OpenBSD area 327744 to 1048576 (352.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        327744        65536    32.0M
+  c    unused             0      1048576   512.0M
+  free               393280       655296   320.0M
+exit 0

@@ -1,0 +1,37 @@
+blank.img: 5 operations from new-extended.ops; nothing is written
+Before it writes, Apply saves the tables of blank.img in /var/backups/disktool/.
+
+1. init mbr
+   write a new MBR with no entries, with the boot code of /usr/mdec/mbr
+
+2. create mbr0 size=8M type=linux
+   MBR: add entry 0: sectors 2048 to 18431 (8.0M), type 83 Linux
+
+3. create mbr1 size=rest type=extended
+   MBR: add entry 1: sectors 18432 to 65535 (23.0M), type 0F Extended LBA
+   MBR: an empty extended boot record in sector 18432, the start of the extended entry
+
+4. create mbr4 size=10M type=msdata fs=fat16
+   MBR: add entry 4: sectors 20480 to 40959 (10.0M), type 0E FAT16 LBA
+   MBR: the extended boot record in sector 18432: logical entry 4, sectors 20480 to 40959, type 0E FAT16 LBA; it is the last one
+   clear the first 512K, so that no old superblock is found
+   newfs_msdos -F 16 -c 1 -a 80 <the letter that the kernel shows for MBR 4>
+   fsck_msdos -n <the letter that the kernel shows for MBR 4> (newfs_msdos can exit 0 on a bad filesystem)
+
+5. create mbr5 size=rest type=linux
+   MBR: add entry 5: sectors 43008 to 65535 (11.0M), type 83 Linux
+   MBR: the extended boot record in sector 18432: logical entry 4, sectors 20480 to 40959, type 0E FAT16 LBA; the next one is in sector 43007
+   MBR: the extended boot record in sector 43007: logical entry 5, sectors 43008 to 65535, type 83 Linux; it is the last one
+
+The disk after the queue:
+
+blank.img: 65536 sectors of 512 bytes (32.0M), new MBR
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                    2048        16384     8.0M         queued: new
+  1    0F Extended LBA            18432        47104    23.0M         queued: new
+  4    0E FAT16 LBA               20480        20480    10.0M  fat16  queued: new, with fat16; logical
+  5    83 Linux                   43008        22528    11.0M         queued: new; logical
+
+  no disklabel (looked in sector 1)
+exit 0

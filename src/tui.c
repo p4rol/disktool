@@ -1137,6 +1137,11 @@ static const char *const fs_outerfmt[] = { "fat32", "fat16", "ext2" };
 static const char *const types[] = {
 	"openbsd", "efi", "msdata", "linux", "swap"
 };
+/* An MBR with no extended entry; a logical entry (Phase 15). */
+static const char *const types_ext[] = {
+	"openbsd", "efi", "msdata", "linux", "swap", "extended"
+};
+static const char *const types_logical[] = { "msdata", "linux", "swap" };
 static const char *const fstypes[] = {
 	"4.2BSD", "swap", "MSDOS", "ext2fs", "RAID", "unused", "other"
 };
@@ -1378,16 +1383,27 @@ new_part(struct tui *t, uint64_t start, uint64_t len)
 }
 
 static void
-new_entry(struct tui *t, uint64_t start, uint64_t len)
+new_entry(struct tui *t, uint64_t start, uint64_t len, int logical)
 {
 	static char names[128][8];
 	const struct dt_disk *d = view(t);
 	const char *avail[128];
 	struct field f[7];
 	char line[512], err[256] = "", about[128], at[32];
+	uint64_t from = start;
 	int i, k, n = 0, gpt = d->table == DT_TAB_GPT;
 
-	for (i = 0; i < (gpt ? 128 : 4); i++) {
+	/* A logical entry: its number follows the order of the disk. */
+	for (i = 4, k = 0; logical && k < d->nouter; k++)
+		if (dt_logical(d, k) && d->outer[k].start < start) {
+			i++;
+			from = start + 1;	/* its extended boot record */
+		}
+	if (logical) {
+		snprintf(names[0], sizeof(names[0]), "mbr%d", i);
+		avail[n++] = names[0];
+	}
+	for (i = 0; !logical && i < (gpt ? 128 : 4); i++) {
 		for (k = 0; k < d->nouter; k++)
 			if (d->outer[k].index == i)
 				break;
@@ -1403,12 +1419,19 @@ new_entry(struct tui *t, uint64_t start, uint64_t len)
 	}
 	about_space(d, start, len, about, sizeof(about));
 	snprintf(at, sizeof(at), "%llu",
-	    (unsigned long long)aligned(d, start, start + len));
+	    (unsigned long long)aligned(d, from, start + len));
 	field_choice(&f[0], "entry", avail, n, NULL);
 	field_text(&f[1], "size", "rest");
 	field_text(&f[2], "start sector", at);
-	field_choice(&f[3], "type", types, NELEM(types), d->obsd < 0 ?
-	    "openbsd" : "msdata");
+	if (logical)
+		field_choice(&f[3], "type", types_logical,
+		    NELEM(types_logical), "msdata");
+	else if (!gpt && dt_ext_slot(d) == -1)
+		field_choice(&f[3], "type", types_ext, NELEM(types_ext),
+		    d->obsd < 0 ? "openbsd" : "msdata");
+	else
+		field_choice(&f[3], "type", types, NELEM(types), d->obsd < 0 ?
+		    "openbsd" : "msdata");
 	field_choice(&f[4], "filesystem", fs_outer, NELEM(fs_outer), "none");
 	if (gpt) {
 		field_text(&f[5], "name", "");
@@ -1418,8 +1441,8 @@ new_entry(struct tui *t, uint64_t start, uint64_t len)
 		field_text(&f[6], "label", "");
 	}
 	for (;;) {
-		if (!form(t, gpt ? "new GPT entry" : "new MBR entry", about, f,
-		    7, err[0] ? err : NULL))
+		if (!form(t, gpt ? "new GPT entry" : logical ? "new logical "
+		    "entry" : "new MBR entry", about, f, 7, err[0] ? err : NULL))
 			return;
 		snprintf(line, sizeof(line), "create %s", fval(&f[0]));
 		arg(line, sizeof(line), "size", fval(&f[1]));
@@ -1467,7 +1490,7 @@ act_new(struct tui *t)
 		}
 	}
 	if (r->kind == DT_ROW_OFREE) {
-		new_entry(t, r->start, r->size);
+		new_entry(t, r->start, r->size, d->ofree[r->index].logical);
 		return;
 	}
 	message(t, 1, "%s", "select free space (a free row) to make a "

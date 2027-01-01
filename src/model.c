@@ -181,12 +181,54 @@ find_free(struct ival *v, int n, uint64_t lo, uint64_t hi, uint32_t secsize,
 		if (s > cur && s - cur >= min && nout < max) {
 			out[nout].start = cur;
 			out[nout].size = s - cur;
+			out[nout].logical = 0;
 			nout++;
 		}
 		if (e > cur)
 			cur = e;
 	}
 	return nout;
+}
+
+/*
+ * The free space in the extended entry: not its first sector (the first
+ * EBR), the logical entries, or their EBRs (Phase 15).
+ */
+static void
+logical_free(struct dt_disk *d)
+{
+	struct ival v[2 * DT_MAXOUTER + 1];
+	const struct dt_outer *e, *o;
+	uint64_t hi;
+	int i, k, n = 0, x;
+
+	if ((x = dt_ext_slot(d)) == -1 || d->nofree >= DT_MAXFREE)
+		return;
+	e = &d->outer[x];
+	v[n].start = e->start;
+	v[n].end = e->start + 1;
+	n++;
+	for (i = 0; i < d->nouter; i++) {
+		if (!dt_logical(d, i))
+			continue;
+		o = &d->outer[i];
+		if (o->start < e->start || o->start + o->size > e->start +
+		    e->size)
+			dt_warn(d, "MBR entry %d (logical) is not inside the "
+			    "extended entry", o->index);
+		v[n].start = o->ebr;
+		v[n].end = o->ebr + 1;
+		n++;
+		v[n].start = o->start;
+		v[n].end = o->start + o->size;
+		n++;
+	}
+	hi = e->start + e->size < d->nsect ? e->start + e->size : d->nsect;
+	k = find_free(v, n, e->start, hi, d->secsize, d->ofree + d->nofree,
+	    DT_MAXFREE - d->nofree);
+	for (i = 0; i < k; i++)
+		d->ofree[d->nofree + i].logical = 1;
+	d->nofree += k;
 }
 
 static void
@@ -236,6 +278,7 @@ check_outer(struct dt_disk *d)
 	if (hi > d->nsect)
 		hi = d->nsect;
 	d->nofree = find_free(v, n, lo, hi, d->secsize, d->ofree, DT_MAXFREE);
+	logical_free(d);
 }
 
 static void

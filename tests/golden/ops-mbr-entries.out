@@ -29,6 +29,7 @@ mbr-logical.img: 1048576 sectors of 512 bytes (512.0M), MBR
   3    A6 OpenBSD                327744       720832   352.0M         holds the disklabel
   4    07 NTFS/exFAT              65664        65536    32.0M  ntfs   logical
   5    82 Linux swap             131264        65536    32.0M         logical
+  free                           196800       130944    63.9M         logical
 
   disklabel in sector 327745: OpenBSD area 327744 to 1048576 (352.0M)
   part fstype        offset         size           fs         used     free  mount        notes

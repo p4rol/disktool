@@ -458,12 +458,13 @@ test_rows(void)
 	set_outer(d, 0, 0, 0x83, 64, 10000);
 	set_outer(d, 1, 1, 0x0f, 20000, 40000);
 	set_outer(d, 2, 4, 0x07, 20064, 10000);
+	d->outer[1].ebr = d->outer[2].ebr = 20000;
 	set_outer(d, 3, 3, 0xa6, 60000, 30000);
 	add_part(d, 'a', 60000, 10000, FS_BSDFFS);
 	dt_disk_check(d);
 	n = dt_view_rows(d, rows, DT_MAXROW);
-	/* disk, MBR 0, free, MBR 1, MBR 4, MBR 3, a, free, c, free */
-	CHECK(n == 10);
+	/* disk, MBR 0, free, MBR 1, MBR 4, free, MBR 3, a, free, c, free */
+	CHECK(n == 11);
 	CHECK(rows[0].kind == DT_ROW_DISK);
 	CHECK(rows[1].kind == DT_ROW_OUTER && rows[1].index == 0);
 	CHECK(rows[2].kind == DT_ROW_OFREE && rows[2].start == 10064);
@@ -471,16 +472,19 @@ test_rows(void)
 	    rows[3].depth == 0);
 	CHECK(rows[4].kind == DT_ROW_OUTER && rows[4].index == 2 &&
 	    rows[4].depth == 1);
-	CHECK(rows[5].kind == DT_ROW_OUTER && rows[5].index == 3);
-	CHECK(rows[6].kind == DT_ROW_PART && rows[6].depth == 1 &&
-	    d->part[rows[6].index].letter == 'a');
-	CHECK(rows[7].kind == DT_ROW_LFREE && rows[7].start == 70000);
-	CHECK(rows[8].kind == DT_ROW_PART && d->part[rows[8].index].letter ==
+	/* The free space in the extended entry, under it (Phase 15). */
+	CHECK(rows[5].kind == DT_ROW_OFREE && rows[5].start == 30064 &&
+	    rows[5].depth == 1);
+	CHECK(rows[6].kind == DT_ROW_OUTER && rows[6].index == 3);
+	CHECK(rows[7].kind == DT_ROW_PART && rows[7].depth == 1 &&
+	    d->part[rows[7].index].letter == 'a');
+	CHECK(rows[8].kind == DT_ROW_LFREE && rows[8].start == 70000);
+	CHECK(rows[9].kind == DT_ROW_PART && d->part[rows[9].index].letter ==
 	    'c');
-	CHECK(rows[9].kind == DT_ROW_OFREE && rows[9].start == 90000);
+	CHECK(rows[10].kind == DT_ROW_OFREE && rows[10].start == 90000);
 	dt_row_name(d, &rows[4], name, sizeof(name));
 	CHECK(strcmp(name, "  MBR 4") == 0);
-	dt_row_name(d, &rows[6], name, sizeof(name));
+	dt_row_name(d, &rows[7], name, sizeof(name));
 	CHECK(strcmp(name, "  a") == 0);
 	free(d);
 }
@@ -2310,6 +2314,209 @@ obsd_disk(void)
 	return d;
 }
 
+/*
+ * The chain of logical entries (Phase 15): an MBR with no disklabel, an
+ * extended entry at 200000 (600000 sectors), logical entry 4 with its EBR
+ * at the start of the extended entry, and logical entry 5 with its EBR
+ * 2048 sectors before it (as Linux tools make it).
+ */
+static struct dt_disk *
+ext_disk(void)
+{
+	struct dt_disk *d = new_disk(1000000, 0, 0);
+
+	d->haslabel = 0;
+	memset(d->part, 0, sizeof(d->part));
+	d->npart = 0;
+	set_outer(d, 0, 0, 0x83, 2048, 100000);
+	set_outer(d, 1, 1, 0x0f, 200000, 600000);
+	d->outer[1].ebr = 200000;
+	set_outer(d, 2, 4, 0x0c, 202048, 50000);
+	d->outer[2].ebr = 200000;
+	set_outer(d, 3, 5, 0x83, 300000, 50000);
+	d->outer[3].ebr = 297952;
+	dt_disk_check(d);
+	return d;
+}
+
+static int
+slot_at(const struct dt_disk *d, uint64_t start)
+{
+	int i;
+
+	for (i = 0; i < d->nouter; i++)
+		if (d->outer[i].start == start)
+			return i;
+	return -1;
+}
+
+static int
+has_step(char (*steps)[DT_INFOLEN], int n, const char *s)
+{
+	int k;
+
+	for (k = 0; k < n; k++)
+		if (strstr(steps[k], s) != NULL)
+			return 1;
+	return 0;
+}
+
+static void
+test_logical(void)
+{
+	struct dt_disk *d = ext_disk(), *before;
+	struct dt_op op;
+	uint8_t buf[512], old[512];
+	uint64_t sect, lo, hi;
+	char err[256], steps[20][DT_INFOLEN];
+	int i, k, n;
+
+	if ((before = malloc(sizeof(*before))) == NULL)
+		abort();
+	CHECK(dt_ext_slot(d) == 1 && dt_logical(d, 2) && !dt_logical(d, 1) &&
+	    dt_logical_bad(d) == NULL);
+	/* Free space in the extended entry: not the EBRs. */
+	for (i = 0, k = 0; i < d->nofree; i++)
+		if (d->ofree[i].logical && d->ofree[i].start == 252048 &&
+		    d->ofree[i].size == 297952 - 252048)
+			k++;
+		else if (d->ofree[i].logical && d->ofree[i].start == 350000 &&
+		    d->ofree[i].size == 450000)
+			k++;
+	CHECK(k == 2);
+	dt_logical_room(d, 3, &lo, &hi);
+	CHECK(lo == 252049 && hi == 800000);
+	dt_logical_room(d, 2, &lo, &hi);
+	CHECK(lo == 200001 && hi == 297952);
+
+	/* EBR 0: its entry counts from itself, the link from the extended. */
+	CHECK(dt_ebr_build(d, 0, NULL, NULL, buf, &sect) == 0 &&
+	    sect == 200000);
+	CHECK(buf[446 + 4] == 0x0c && dt_le32(buf + 446 + 8) == 2048 &&
+	    dt_le32(buf + 446 + 12) == 50000);
+	CHECK(buf[462 + 4] == 0x05 && dt_le32(buf + 462 + 8) == 97952 &&
+	    dt_le32(buf + 462 + 12) == 350000 - 297952);
+	CHECK(buf[478 + 4] == 0 && buf[510] == 0x55 && buf[511] == 0xaa);
+	CHECK(dt_ebr_build(d, 1, NULL, NULL, buf, &sect) == 0 &&
+	    sect == 297952 && dt_le32(buf + 446 + 8) == 2048 &&
+	    buf[462 + 4] == 0);
+	CHECK(dt_ebr_build(d, 2, NULL, NULL, buf, &sect) == -1);
+	/* An EBR of the chain keeps its boot code and the CHS fields. */
+	memcpy(old, buf, sizeof(old));
+	memset(old, 0xcc, 446);
+	old[446 + 1] = 0x12;
+	CHECK(dt_ebr_build(d, 1, d, old, buf, &sect) == 0 && buf[0] == 0xcc &&
+	    buf[446 + 1] == 0x12);
+	CHECK(dt_ebr_build(d, 1, NULL, old, buf, &sect) == 0 && buf[0] == 0);
+
+	/* A new logical entry at the end: mbr6, its EBR before it. */
+	CHECK(try_op(d, "create mbr6 size=10M type=linux", err,
+	    sizeof(err)) == 0);
+	CHECK((i = slot_at(d, 350208)) != -1 && d->outer[i].index == 6 &&
+	    d->outer[i].ebr == 350207 && d->outer[i].size == 20480);
+	/* One in the gap: it becomes mbr5, and the others get higher numbers. */
+	CHECK(try_op(d, "create mbr9 size=10M type=msdata", err,
+	    sizeof(err)) == -1 && strstr(err, "the next one is mbr7") != NULL);
+	CHECK(try_op(d, "create mbr4 at=260000 size=1M type=msdata", err,
+	    sizeof(err)) == -1 && strstr(err, "is mbr5, not mbr4") != NULL);
+	*before = *d;
+	CHECK(dt_op_parse("create mbr5 size=10M type=msdata", &op, err,
+	    sizeof(err)) == 1 && dt_op_apply(d, &op, err, sizeof(err)) == 0);
+	CHECK((i = slot_at(d, 253952)) != -1 && d->outer[i].index == 5 &&
+	    d->outer[i].ebr == 253951);
+	CHECK(d->outer[slot_at(d, 300000)].index == 6 &&
+	    d->outer[slot_at(d, 300000)].ebr == 297952 &&
+	    d->outer[slot_at(d, 350208)].index == 7);
+	n = dt_op_steps(before, d, &op, steps, 20);
+	CHECK(has_step(steps, n, "extended boot record in sector 253951: "
+	    "logical entry 5") && has_step(steps, n, "mbr5 is now mbr6, mbr6 "
+	    "is now mbr7"));
+
+	/* Refusals. */
+	CHECK(try_op(d, "create mbr8 size=1M type=openbsd", err,
+	    sizeof(err)) == -1 && strstr(err, "does not boot") != NULL);
+	CHECK(try_op(d, "create mbr8 size=1M type=linux active=yes", err,
+	    sizeof(err)) == -1 && strstr(err, "cannot be active") != NULL);
+	CHECK(try_op(d, "create mbr8 size=1M type=extended", err,
+	    sizeof(err)) == -1 && strstr(err, "cannot be an extended") != NULL);
+	CHECK(try_op(d, "create mbr2 size=1M type=extended", err,
+	    sizeof(err)) == -1 && strstr(err, "already") != NULL);
+	CHECK(try_op(d, "delete mbr1", err, sizeof(err)) == -1 &&
+	    strstr(err, "delete them first") != NULL);
+	CHECK(try_op(d, "move mbr1 at=300000", err, sizeof(err)) == -1 &&
+	    strstr(err, "extended entry") != NULL);
+	CHECK(try_op(d, "resize mbr1 size=1G", err, sizeof(err)) == -1 &&
+	    strstr(err, "extended entry") != NULL);
+	CHECK(try_op(d, "type mbr5 type=extended", err, sizeof(err)) == -1);
+	CHECK(try_op(d, "flags mbr5 active=yes", err, sizeof(err)) == -1 &&
+	    strstr(err, "cannot be active") != NULL);
+	CHECK(try_op(d, "recover mbr8 at=400000 size=1M found=ext2", err,
+	    sizeof(err)) == -1 && strstr(err, "logical") != NULL);
+	/* No disklabel: the kernel shows only the first one as a letter. */
+	CHECK(try_op(d, "format mbr6 fs=ext2", err, sizeof(err)) == -1 &&
+	    strstr(err, "shows no letter") != NULL);
+	CHECK(try_op(d, "format mbr4 fs=fat16", err, sizeof(err)) == 0);
+	/* A move stays between the entries next to it. */
+	CHECK(try_op(d, "move mbr6 at=250000", err, sizeof(err)) == -1 &&
+	    strstr(err, "stays between") != NULL);
+
+	/* Down over its old EBR: the data for it waits in the journal. */
+	*before = *d;
+	CHECK(dt_op_parse("move mbr6 at=297952", &op, err, sizeof(err)) == 1 &&
+	    dt_op_apply(d, &op, err, sizeof(err)) == 0);
+	CHECK(op.keepebr == 297952 && d->outer[slot_at(d, 297952)].ebr ==
+	    297951);
+	n = dt_op_steps(before, d, &op, steps, 20);
+	CHECK(has_step(steps, n, "the data for sector 297952 waits in the "
+	    "journal") && has_step(steps, n, "sector 297952: its data, from "
+	    "the journal"));
+	/* Up: the EBR stays where it is. */
+	CHECK(dt_op_parse("move mbr6 at=300000", &op, err, sizeof(err)) == 1 &&
+	    dt_op_apply(d, &op, err, sizeof(err)) == 0 && op.keepebr == 0 &&
+	    d->outer[slot_at(d, 300000)].ebr == 297951);
+	CHECK(try_op(d, "resize mbr6 size=rest", err, sizeof(err)) == 0 &&
+	    d->outer[slot_at(d, 300000)].size == 350207 - 300000);
+
+	/* The first one goes: the next one gets the EBR at 200000. */
+	CHECK(try_op(d, "delete mbr4", err, sizeof(err)) == 0);
+	CHECK(d->outer[slot_at(d, 253952)].index == 4 &&
+	    d->outer[slot_at(d, 253952)].ebr == 200000 &&
+	    d->outer[slot_at(d, 300000)].index == 5 &&
+	    d->outer[slot_at(d, 350208)].index == 6);
+	/* The rest go, then the extended entry, whose EBR is then empty. */
+	CHECK(try_op(d, "delete mbr6", err, sizeof(err)) == 0 &&
+	    try_op(d, "delete mbr5", err, sizeof(err)) == 0 &&
+	    try_op(d, "delete mbr4", err, sizeof(err)) == 0);
+	CHECK(dt_ebr_build(d, 0, NULL, NULL, buf, &sect) == 0 &&
+	    sect == 200000 && buf[446 + 4] == 0 && buf[462 + 4] == 0 &&
+	    buf[510] == 0x55);
+	CHECK(try_op(d, "delete mbr1", err, sizeof(err)) == 0 &&
+	    dt_ext_slot(d) == -1);
+	/* A new one: its EBR is empty. */
+	*before = *d;
+	CHECK(dt_op_parse("create mbr2 size=100M type=extended", &op, err,
+	    sizeof(err)) == 1 && dt_op_apply(d, &op, err, sizeof(err)) == 0);
+	CHECK((i = dt_ext_slot(d)) != -1 && d->outer[i].mbrtype == 0x0f &&
+	    d->outer[i].ebr == d->outer[i].start);
+	n = dt_op_steps(before, d, &op, steps, 20);
+	CHECK(has_step(steps, n, "an empty extended boot record"));
+	free(d);
+
+	/* A chain that disktool does not change: the entries out of order. */
+	d = ext_disk();
+	d->outer[2].index = 5;
+	d->outer[3].index = 4;
+	CHECK(dt_logical_bad(d) != NULL);
+	CHECK(try_op(d, "delete mbr5", err, sizeof(err)) == -1 &&
+	    strstr(err, "does not change this chain") != NULL);
+	free(d);
+	d = ext_disk();
+	d->outer[3].ebr = 100;
+	CHECK(dt_logical_bad(d) != NULL);
+	free(d);
+	free(before);
+}
+
 static void
 test_move_openbsd(void)
 {
@@ -2768,6 +2975,8 @@ test_journal(void)
 #define CHUNK	8
 #define SRC	100
 #define KEEP	101
+#define KEEP3	99	/* keep 3: the EBR of a logical entry, before it */
+#define KEPT(k)	((k) == 3 ? KEEP3 : KEEP)
 
 struct crash {
 	char		 dir[64];
@@ -2788,7 +2997,7 @@ crash_image(struct crash *c, int keep)
 		c->want[i] = (uint8_t)(x >> 16);
 	}
 	if (keep)
-		memset(c->want + KEEP * 512, 'L', 512);
+		memset(c->want + KEPT(keep) * 512, keep == 3 ? 'E' : 'L', 512);
 	if ((fd = open(c->img, O_RDWR | O_CREAT | O_TRUNC, 0600)) == -1 ||
 	    write(fd, c->want, sizeof(c->want)) != (ssize_t)sizeof(c->want))
 		abort();
@@ -2825,9 +3034,11 @@ crash_journal(struct crash *c, struct dt_journal *j, uint64_t dst,
 	j->len = LEN;
 	j->chunk = CHUNK;
 	j->buffered = shift < CHUNK && shift < LEN;
-	j->keep = keep ? KEEP : UINT64_MAX;
+	j->keep = keep ? KEPT(keep) : UINT64_MAX;
 	/* keep 2: a move of the OpenBSD partition, its label in KEEP. */
 	j->area = keep == 2 ? SRC : UINT64_MAX;
+	/* keep 3: a logical entry, its old EBR in KEEP3 (Phase 15). */
+	j->ebr = keep == 3;
 }
 
 /* Runs the move (back 0) or the put-back (back 1) in a child, stopped. */
@@ -2886,7 +3097,8 @@ crash_end(struct crash *c, uint64_t dst, int keep, int back)
 	if (crash_src(c, &s) == -1)
 		return -1;
 	rc = dt_journal_read(path, &j, 1, err, sizeof(err));
-	if (rc == 1 && (keep == 2) != (j.area == SRC))
+	if (rc == 1 && ((keep == 2) != (j.area == SRC) ||
+	    (keep == 3) != j.ebr))
 		rc = -1;
 	if (rc == 1)
 		rc = back ? dt_move_back(&s, &j, err, sizeof(err)) :
@@ -2907,23 +3119,29 @@ crash_end(struct crash *c, uint64_t dst, int keep, int back)
 	    read(fd, c->got, sizeof(c->got)) != (ssize_t)sizeof(c->got))
 		abort();
 	close(fd);
-	/* The label sector never changes; that of keep 2 only by back. */
-	if ((keep == 1 || (keep == 2 && back)) &&
-	    memcmp(c->got + KEEP * 512, c->want + KEEP * 512, 512) != 0)
+	/*
+	 * The label sector never changes; that of keep 2 only by back. The
+	 * old EBR of keep 3 gets data only by finish, when it is in the new
+	 * place.
+	 */
+	if ((keep == 1 || (keep >= 2 && back) || (keep == 3 &&
+	    (KEEP3 < dst || KEEP3 >= dst + LEN))) &&
+	    memcmp(c->got + KEPT(keep) * 512, c->want + KEPT(keep) * 512,
+	    512) != 0)
 		return -2;
 	/* keep 2: all of it moves, the label too, and KEEP gets its data. */
-	if (keep == 2 && back) {
+	if (keep >= 2 && back) {
 		for (i = 0; i < LEN; i++)
 			if (memcmp(c->got + (SRC + i) * 512, c->want +
 			    (SRC + i) * 512, 512) != 0)
 				return -7;
-	} else if (keep == 2) {
+	} else if (keep >= 2) {
 		for (i = 0; i < LEN; i++)
 			if (memcmp(c->got + (dst + i) * 512, c->want +
 			    (SRC + i) * 512, 512) != 0)
 				return -8;
 	}
-	if (keep == 2) {
+	if (keep >= 2) {
 		a = SRC < dst ? SRC : dst;
 		b = (SRC > dst ? SRC : dst) + LEN;
 		return memcmp(c->got, c->want, a * 512) == 0 &&
@@ -2993,7 +3211,7 @@ test_crash(void)
 		abort();
 	snprintf(c->img, sizeof(c->img), "%s/a.img", c->dir);
 	for (si = 0; si < (int)(sizeof(shifts) / sizeof(shifts[0])); si++)
-	for (keep = 0; keep < 3; keep++)
+	for (keep = 0; keep < 4; keep++)
 	for (pi = 0; points[pi] != '\0'; pi++)
 	for (k = 0; k < (int)n; k++)
 	for (back = 0; back < 2; back++)
@@ -3292,6 +3510,7 @@ main(int argc, char *argv[])
 	test_move_part();
 	test_move_outer();
 	test_move_openbsd();
+	test_logical();
 	test_copy();
 	test_journal();
 	test_crash();

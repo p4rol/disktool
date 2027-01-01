@@ -382,8 +382,10 @@ dt_view_rows(const struct dt_disk *d, struct dt_row *rows, int max)
 		    DT_ROW_OFREE, i, 0, d->ofree[i].start, d->ofree[i].size);
 	qsort(top, (size_t)ntop, sizeof(*top), cmp_row);
 	for (i = 0; i < ntop; i++) {
-		depth = top[i].kind == DT_ROW_OUTER && d->table == DT_TAB_MBR &&
-		    d->outer[top[i].index].index >= 4 ? 1 : 0;
+		depth = (top[i].kind == DT_ROW_OUTER && d->table == DT_TAB_MBR &&
+		    d->outer[top[i].index].index >= 4) ||
+		    (top[i].kind == DT_ROW_OFREE &&
+		    d->ofree[top[i].index].logical) ? 1 : 0;
 		n = add_row(rows, n, max, top[i].kind, top[i].index, depth,
 		    top[i].start, top[i].size);
 		if (top[i].kind == DT_ROW_OUTER && top[i].index == d->obsd &&

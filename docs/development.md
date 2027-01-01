@@ -177,6 +177,7 @@ spare disk of the VM that they name; never the disk of `/`.
 | `tests/root/test_mount.sh` | Mount and unmount from the screen, in tmux(1): busy, read-only, swap. |
 | `tests/root/test_uuid.sh` | A new UUID for ext2 of newfs_ext2fs and of mke2fs, and a new volume ID for FAT16 and FAT32, with files: each copy of the superblock; restore and restore.sh; refusals. |
 | `tests/root/test_area.sh` | Moves of the OpenBSD partition with an FFS2, an ext2 and a FAT16 with files: up with installboot, down with the data for the old label sector from the journal, stops and resume, a GPT, and random stopped moves. |
+| `tests/root/test_logical.sh` | Logical MBR entries: with no disklabel, the kernel letter of the first one and the refusal for the next; with a disklabel, FAT16 and ext2 with files, a delete that renumbers, and moves over the entry's own extended boot record, stopped at each point. |
 | `tests/root/test_find.sh` | Find and recover an FFS2, an ext2 and a FAT16 that were deleted, with files: the same sums, and the checks pass; a find that is gone stops Apply. |
 | `tests/root/test_hotplug.sh` | Disks plugged in and unplugged under the screen, in tmux(1): new tabs, unplugged queues, the same disk and a different disk back. |
 

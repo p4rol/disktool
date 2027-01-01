@@ -50,6 +50,9 @@ identifiers or test names, where precision comes first.
 | disk image          | A file that holds a whole disk, given with `-f`. Short: image. |
 | table               | The MBR or the GPT of a disk. |
 | entry               | A partition in the table: `mbrN` or `gptN`. |
+| extended entry      | The MBR entry that holds the logical entries (type 05, 0F or 85). |
+| logical entry       | An entry in the extended entry: `mbr4` and up, in the order of the disk. |
+| extended boot record | The sector that holds a logical entry and the place of the next record. |
 | OpenBSD partition   | The entry of type OpenBSD (A6 in an MBR) that holds the disklabel. |
 | disklabel           | OpenBSD's own table of partitions, in the OpenBSD partition, or on a disk with no table. |
 | OpenBSD area        | The sectors that the disklabel can give to its partitions. |

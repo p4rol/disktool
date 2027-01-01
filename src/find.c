@@ -438,9 +438,13 @@ regions(const struct dt_disk *d, int whole, struct region *r)
 		r[0].end = d->nsect;
 		return 1;
 	}
-	for (i = 0; i < d->nofree && n < MAXREG; i++, n++) {
+	/* Not in the extended entry: recover writes entries 0 to 3. */
+	for (i = 0; i < d->nofree && n < MAXREG; i++) {
+		if (d->ofree[i].logical)
+			continue;
 		r[n].start = d->ofree[i].start;
 		r[n].end = d->ofree[i].start + d->ofree[i].size;
+		n++;
 	}
 	for (i = 0; i < d->nlfree && n < MAXREG; i++, n++) {
 		r[n].start = d->lfree[i].start;

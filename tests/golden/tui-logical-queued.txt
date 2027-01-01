@@ -1,0 +1,24 @@
+ disktool  mbr-logical.img  512.0M  MBR  duid 9999999999999999
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x testxNTFSxLinuxFAT32 LBxa   x                                                x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Part    Type          FS    Mount         Size    Used    Free Notes
+ disk                                    512.0M                 MBR
+ MBR 0   83 Linux      ext2               32.0M    1.0M   31.0M
+ MBR 1   0F Extended L                   128.0M                 extended
+   MBR 4 07 NTFS/exFAT ntfs               32.0M
+   MBR 5 82 Linux swap                    32.0M
+   MBR 6 0C FAT32 LBA                     63.0M                 new
+ MBR 3*  A6 OpenBSD                      352.0M                 disklabel
+   a     4.2BSD                           32.0M
+   free                                  320.0M
+   c     unused                          512.0M
+
+
+
+
+
+
+ queue (1): create mbr6 size=rest at=198656 type=msdata fs=none         preview
+ queued: create mbr6 size=rest at=198656 type=msdata fs=none
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

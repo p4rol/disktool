@@ -1,2 +1,2 @@
-disktool: refuse-logical.ops:4: delete mbr4: logical partitions are not in this release
+disktool: refuse-logical.ops:3: create mbr6 size=10M type=openbsd: the OpenBSD partition cannot be a logical entry: OpenBSD does not boot from one
 exit 1

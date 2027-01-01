@@ -1,0 +1,5 @@
+# image: mbr-logical
+# New logical entries after the others: each gets a letter in the
+# disklabel for newfs and fsck, and an extended boot record before it.
+create mbr6 size=20M type=linux fs=ext2
+create mbr7 size=10M type=msdata fs=fat16

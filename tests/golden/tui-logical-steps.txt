@@ -1,0 +1,24 @@
+ disktool  mbr-logical.img  512.0M  MBR  duid 9999999999999999
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x testxNTFSxLinuxFAT32 LBxa   x                                                x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Plq apply: the steps qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ dx                                                                          x
+ Mx Apply runs these steps when you press y and type the name of the disk.   x
+ Mx                                                                          x
+  x Before it writes, Apply saves the tables of mbr-logical.img in a folder  x
+  x   next to the image.                                                     x
+  x                                                                          x
+ Mx 1. create mbr6 size=rest at=198656 type=msdata fs=none                   x
+  x    MBR: add entry 6: sectors 198656 to 327743 (63.0M), type 0C FAT32 LBA x
+  x    MBR: the extended boot record in sector 131263: logical entry 5,      x
+  x      sectors 131264 to 196799, type 82 Linux swap; the next one is in    x
+  x      sector 198655                                                       x
+  x    MBR: the extended boot record in sector 198655: logical entry 6,      x
+  x      sectors 198656 to 327743, type 0C FAT32 LBA; it is the last one     x
+  x                                                                          x
+  mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq y: apply   q: close qj
+
+ queue (1): create mbr6 size=rest at=198656 type=msdata fs=none         preview
+ MBR 6: queued: new; logical
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

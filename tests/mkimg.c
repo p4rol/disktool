@@ -20,9 +20,11 @@
  *   size SECTORS [SECSIZE]          the image (sparse); first line
  *   mbr N TYPE START SIZE [active]  MBR entry N (0-3), TYPE in hex
  *   mbrempty                        an MBR with no entries
- *   logical TYPE START SIZE         a logical partition in the extended
- *                                   one; its EBR is at START - 1 (the first
- *                                   EBR is at the start of the extended)
+ *   logical TYPE START SIZE [EBR]   a logical partition in the extended
+ *                                   one; its EBR is at EBR, or at START - 1
+ *                                   (the first EBR is at the start of the
+ *                                   extended); an extended one with no
+ *                                   logical lines gets an empty EBR
  *   gpt                             a GPT with 128 entries and a
  *                                   protective MBR (mbr lines then make a
  *                                   hybrid MBR)
@@ -66,6 +68,7 @@ struct mbrent {
 	uint8_t		 type;
 	uint32_t	 start, size;
 	int		 active;
+	uint32_t	 ebr;		/* logical: its EBR, 0 for START - 1 */
 };
 
 struct gptent {
@@ -222,7 +225,7 @@ write_mbr(void)
 	if ((s = calloc(1, secsize)) == NULL)
 		err(1, NULL);
 	if (gpt) {
-		struct mbrent pm = { 1, 0xee, 1, 0, 0 };
+		struct mbrent pm = { 1, 0xee, 1, 0, 0, 0 };
 
 		pm.size = nsect - 1 > 0xffffffffULL ? 0xffffffffU :
 		    (uint32_t)(nsect - 1);
@@ -239,16 +242,18 @@ write_mbr(void)
 	wsect(0, s, secsize);
 
 	for (k = 0; k < nlogical; k++) {
-		struct mbrent l = logical[k], link = { 1, 0x05, 0, 0, 0 };
+		struct mbrent l = logical[k], link = { 1, 0x05, 0, 0, 0, 0 };
 
 		if (ext == 0)
 			errx(1, "logical without an extended partition");
-		ebr = k == 0 ? ext : logical[k].start - 1;
+		ebr = k == 0 ? ext : logical[k].ebr != 0 ? logical[k].ebr :
+		    logical[k].start - 1;
 		memset(s, 0, secsize);
 		l.start = logical[k].start - ebr;
 		mbr_entry(s + 446, &l);
 		if (k + 1 < nlogical) {
-			next = logical[k + 1].start - 1;
+			next = logical[k + 1].ebr != 0 ? logical[k + 1].ebr :
+			    logical[k + 1].start - 1;
 			link.start = next - ext;
 			link.size = logical[k + 1].start + logical[k + 1].size -
 			    next;
@@ -256,6 +261,11 @@ write_mbr(void)
 		}
 		put16(s + 510, 0xaa55);
 		wsect(ebr, s, secsize);
+	}
+	if (ext != 0 && nlogical == 0) {
+		memset(s, 0, secsize);
+		put16(s + 510, 0xaa55);
+		wsect(ext, s, secsize);
 	}
 	free(s);
 }
@@ -490,6 +500,8 @@ main(int argc, char *argv[])
 			logical[nlogical].type = (uint8_t)strtoul(w[1], NULL, 16);
 			logical[nlogical].start = (uint32_t)num(w[2]);
 			logical[nlogical].size = (uint32_t)num(w[3]);
+			if (n >= 5)
+				logical[nlogical].ebr = (uint32_t)num(w[4]);
 			nlogical++;
 		} else if (strcmp(w[0], "mbrempty") == 0) {
 			mbrempty = 1;

@@ -1,0 +1,12 @@
+mbr-badchain.img: 524288 sectors of 512 bytes (256.0M), MBR
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        32768    16.0M
+  1    0F Extended LBA            32832       131072    64.0M
+  4    82 Linux swap              98432        16384     8.0M         logical
+  5    07 NTFS/exFAT              32896        16384     8.0M         logical
+  free                           163904       360384   176.0M
+  free                            49280        49152    24.0M         logical
+  free                           114816        49088    24.0M         logical
+
+  no disklabel (looked in sector 1)

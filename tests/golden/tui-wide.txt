@@ -1,6 +1,6 @@
  disktool  mbr-logical.img  512.0M  MBR  duid 9999999999999999
 lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
-x testexxNTFS/exxLinux                xa     x                                                                         x
+x testexxNTFS/exxLinux x              xa     x                                                                         x
 mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
  Part    Type                    FS    Mount                   Size    Used    Free Notes
  disk                                                        512.0M                 MBR
@@ -8,11 +8,11 @@ mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
  MBR 1   0F Extended LBA                                     128.0M                 extended
    MBR 4 07 NTFS/exFAT           ntfs                         32.0M
    MBR 5 82 Linux swap                                        32.0M
+   free                                                       63.9M
  MBR 3*  A6 OpenBSD                                          352.0M                 disklabel
    a     4.2BSD                                               32.0M
    free                                                      320.0M
    c     unused                                              512.0M
-
 
 
 

@@ -466,7 +466,19 @@ keys a
 check move-openbsd-steps
 keys Escape q q y
 
-# 20. With no terminal, disktool says so and stops.
+# 20. A logical entry (Phase 15): n on the free space in the extended
+# entry opens "new logical entry", with the number it gets; the steps
+# show the extended boot records that Apply writes.
+start 80 24 screen-256color en_US.UTF-8 -f "mbr-logical.img"
+keys Down Down Down Down Down n
+check logical-form
+keys Enter
+check logical-queued
+keys a
+check logical-steps
+keys Escape q q y
+
+# 21. With no terminal, disktool says so and stops.
 n=$((n + 1))
 if ./disktool -f "$I/gpt-efi.img" </dev/null >"$tmp/notty.out" 2>&1 ||
     ! grep -q 'needs a terminal' "$tmp/notty.out"; then

@@ -656,12 +656,14 @@ uuid_ranges(const struct dt_src *s, uint64_t off, uint64_t len, int kind,
 	return rc;
 }
 
-/* The sectors that the tables of d take. */
-static void
+/* The sectors that the tables of d take: -1 when there is no room. */
+static int
 ranges_of(const struct dt_disk *d, struct dt_backup *b)
 {
+	const struct dt_outer *o;
 	uint64_t ent;
 	char name[40];
+	int i;
 
 	range_add(b, "mbr.bin", 0, 1);
 	if (d->table == DT_TAB_GPT) {
@@ -681,6 +683,17 @@ ranges_of(const struct dt_disk *d, struct dt_backup *b)
 		    (unsigned long long)d->labelsect);
 		range_add(b, name, d->labelsect, 1);
 	}
+	/* The extended boot records, where they are and where they go. */
+	for (i = 0; d->table == DT_TAB_MBR && i < d->nouter; i++) {
+		o = &d->outer[i];
+		if (!o->extended && !dt_logical(d, i))
+			continue;
+		snprintf(name, sizeof(name), "ebr-%llu.bin",
+		    (unsigned long long)o->ebr);
+		if (range_add(b, name, o->ebr, 1) == -1)
+			return -1;
+	}
+	return 0;
 }
 
 static int
@@ -926,13 +939,16 @@ backup_queue(struct dt_run *r, const struct dt_src *s,
 	if ((cur = malloc(sizeof(*cur))) == NULL)
 		return fail(err, esize, "%s", "out of memory");
 	*cur = *now;
-	ranges_of(cur, &b);
+	if (ranges_of(cur, &b) == -1) {
+		free(cur);
+		return fail(err, esize, "the backup has room for %d pieces of "
+		    "the disk, and the tables need more", DT_MAXRANGE);
+	}
 	for (i = 0; i < q->n; i++) {
 		op = q->op[i];
 		if (dt_op_apply(cur, &op, why, sizeof(why)) == -1)
 			break;
-		ranges_of(cur, &b);
-		if ((op.kind == DT_OP_RELABEL &&
+		if (ranges_of(cur, &b) == -1 || (op.kind == DT_OP_RELABEL &&
 		    label_ranges(s, op.off, op.len, &b) == -1) ||
 		    (op.kind == DT_OP_UUID && uuid_ranges(s, op.off, op.len,
 		    op.was_fs, &b) == -1)) {
@@ -1016,6 +1032,63 @@ zero_outer(const struct dt_src *s, const struct dt_disk *now, char *err,
 	return 0;
 }
 
+/*
+ * The EBRs of next that are not on the disk as they should be (Phase 15).
+ * The ones that the chain on the disk does not reach go first, then the
+ * others from the end of the chain back, and sector 0 after them: so the
+ * chain on the disk is whole after each write.
+ */
+static int
+write_ebrs(const struct dt_src *s, const struct dt_disk *now,
+    const struct dt_disk *next, char *err, size_t esize)
+{
+	uint8_t *old, *buf;
+	uint64_t sect;
+	int k, n, pass, rc = -1;
+
+	if (dt_ext_slot(next) == -1)
+		return 0;
+	/* The operations do not change a bad chain: it stays as it is. */
+	if (now->table == DT_TAB_MBR && dt_ext_slot(now) != -1 &&
+	    dt_logical_bad(now) != NULL)
+		return 0;
+	if ((old = malloc(s->secsize)) == NULL ||
+	    (buf = malloc(s->secsize)) == NULL) {
+		free(old);
+		return fail(err, esize, "%s", "out of memory");
+	}
+	for (n = 0; dt_ebr_build(next, n, NULL, NULL, buf, &sect) == 0; n++)
+		;
+	for (pass = 0; pass < 2; pass++)
+		for (k = n - 1; k >= 0; k--) {
+			(void)dt_ebr_build(next, k, NULL, NULL, buf, &sect);
+			if ((pass == 0) == dt_ebr_in(now, sect))
+				continue;
+			if (sect >= s->nsect || dt_read(s, sect, 1, old) == -1) {
+				fail(err, esize, "%s: cannot read sector %llu",
+				    s->name, (unsigned long long)sect);
+				goto done;
+			}
+			(void)dt_ebr_build(next, k, now, old, buf, &sect);
+			if (memcmp(old, buf, s->secsize) == 0)
+				continue;
+			if (dt_write(s, sect, 1, buf) == -1 || fsync(s->fd) ==
+			    -1) {
+				fail(err, esize, "%s: the extended boot record in "
+				    "sector %llu cannot be written: %s", s->name,
+				    (unsigned long long)sect, strerror(errno));
+				goto done;
+			}
+			printf("   MBR: wrote the extended boot record in sector "
+			    "%llu\n", (unsigned long long)sect);
+		}
+	rc = 0;
+done:
+	free(old);
+	free(buf);
+	return rc;
+}
+
 static int
 write_outer(const struct dt_src *s, const struct dt_disk *now,
     const struct dt_disk *next, const uint8_t *code, char *err, size_t esize)
@@ -1069,10 +1142,19 @@ write_outer(const struct dt_src *s, const struct dt_disk *now,
 			goto done;
 		}
 	}
+	if (next->table == DT_TAB_MBR && write_ebrs(s, now, next, err,
+	    esize) == -1)
+		goto done;
 	if (dt_mbr_build(next, old, s0, err, esize) == -1)
 		goto done;
 	if (code != NULL)
 		memcpy(s0, code, 446);
+	/* A change of logical entries only: sector 0 stays as it is. */
+	if (next->table == DT_TAB_MBR && now->table == DT_TAB_MBR &&
+	    memcmp(s0, old, s->secsize) == 0) {
+		rc = 0;
+		goto done;
+	}
 	if (dt_write(s, 0, 1, s0) == -1 || fsync(s->fd) == -1) {
 		fail(err, esize, "%s: sector 0 cannot be written: %s", s->name,
 		    strerror(errno));
@@ -2838,7 +2920,9 @@ move_data(const struct dt_run *r, const struct dt_src *s,
 	j->chunk = dt_move_chunk(now->secsize);
 	shift = j->dst > j->src ? j->dst - j->src : j->src - j->dst;
 	j->buffered = shift < j->chunk && shift < j->len;
-	j->keep = now->haslabel ? now->labelsect : UINT64_MAX;
+	j->keep = op->keepebr != 0 ? op->keepebr : now->haslabel ?
+	    now->labelsect : UINT64_MAX;
+	j->ebr = op->keepebr != 0;
 	j->area = op->area ? now->bstart : UINT64_MAX;
 	j->boot = op->bootagain;
 	/* A flush first: a disk that cannot be flushed stops it here. */
@@ -3157,7 +3241,8 @@ dt_apply(struct dt_run *r, struct dt_disk *base, const struct dt_queue *q)
 		 * installboot while the journal is there: after a stop,
 		 * resume finish runs it again.
 		 */
-		if (moved && op.area && (dt_move_saved(&s, &j, err,
+		if (moved && (op.area || op.keepebr != 0) && (dt_move_saved(&s,
+		    &j, err,
 		    sizeof(err)) == -1 || (op.bootagain && mbr_boot(next, 1,
 		    err, sizeof(err)) == -1)))
 			goto out;
@@ -3274,8 +3359,9 @@ resume_backup(struct dt_run *r, const struct dt_src *s,
 	b.nsect = now->nsect;
 	if (now->haslabel)
 		dt_strlcpy(b.duid, now->duid, sizeof(b.duid));
-	ranges_of(now, &b);
-	ranges_of(next, &b);
+	if (ranges_of(now, &b) == -1 || ranges_of(next, &b) == -1)
+		return fail(err, esize, "the backup has room for %d pieces "
+		    "of the disk, and the tables need more", DT_MAXRANGE);
 	return save_backup(r, s, &b, label_now(s, now, &l), "before resume",
 	    err, esize);
 }

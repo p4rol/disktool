@@ -2705,6 +2705,78 @@ no limit of four entries.
 where fdisk and disktool show the same chain, and Linux-type and FAT
 filesystems in logical entries pass their checks.
 
+**Spike E0 results, 2027-01-01** (vnd disks in the test VM, OpenBSD 8.0):
+
+- `fdisk(8)` and the reader of disktool show the same entries for each
+  chain that mkimg makes, also Linux-type chains with the EBR 2048
+  sectors before each logical entry.
+- A fault of the kernel: `spoofmbr()` in `sys/kern/subr_disk.c` (8.0, and
+  1.296 in the current sources) adds the start of the extended entry twice
+  when it follows a link: `sector = start + extoff`, where `start` holds
+  sector + dp_start already. On a disk with no disklabel, the kernel shows
+  the first logical entry as a letter, and the next ones only by chance
+  (seen with logical entries at uneven places: only i and j). With a
+  disklabel, the letters come from the label, and all is well.
+- Consequence: on a disk with no disklabel, disktool refuses format,
+  check, relabel, uuid, resize and move of a logical entry after the
+  first ("the kernel shows no letter for MBR entry N"). On a disk with a
+  disklabel, it adds a letter for the entry, as for a primary entry
+  (spike W0). A report to OpenBSD is the user's choice.
+
+**Phase 15 as built, 2027-01-01.**
+
+- Numbers: the logical entries are `mbr4` and up in the order of the
+  disk, as fdisk shows them. A create or delete renumbers the entries
+  after it (dt_logical_fix), and the steps say so.
+- Places of the EBRs: the first is at the start of the extended entry.
+  Each other one stays in its sector while that sector is after the entry
+  before and before its own entry; else it goes to the sector before its
+  entry. An extended entry with no logical entries gets an empty EBR (the
+  signature only). Entry 0 of an EBR counts from the EBR; the link (type
+  05) counts from the start of the extended entry, with the size from the
+  next EBR to the end of the next entry, as Linux and fdisk write it.
+- Free space in the extended entry leaves out its first sector and each
+  EBR, and has the note `logical` in `show` and on the screen (one step
+  in, as a logical entry). `find` does not search it: recover writes
+  entries 0 to 3 only.
+- Create: `create mbrN type=extended` (type 0F) in a free slot of the MBR,
+  one only, never active, with no filesystem. `create mbrN` for N of 4 and
+  up: with no `at=`, in the free space after the entry that is now
+  `mbrN-1`; with `at=`, the place must give the number N, else a refusal
+  that gives the number. After a logical entry, the first sector of the
+  free space is for the EBR. Refused: the OpenBSD type, extended, active,
+  and a number after the next one.
+- Delete, type, flags (not `active=yes`), format, check, relabel, uuid,
+  resize and move work on logical entries. Resize and move keep a logical
+  entry between the entries next to it (dt_logical_room), so its number
+  stays. The extended entry: delete when it is empty, and `active=` only.
+- Writes: first the EBRs that are not in the old chain, then the old ones
+  from the last back to the first, then sector 0, only when it changes. An
+  EBR that did not change is not written, and the old CHS bytes stay when
+  type, start and size are the same. The read-back compares the place of
+  each EBR too.
+- A chain that disktool cannot rebuild as it is (two extended entries, a
+  logical entry outside the extended entry, a chain not in the order of
+  the disk, an EBR that is not between its entry and the entry before)
+  stays as it is: delete, type, resize and move of its entries are
+  refused, and a change to a primary entry writes sector 0 only. Without
+  this rule, a rewrite of such a chain lost a logical entry (test_ops).
+- Backups: the EBR sectors are in the backup as `ebr-N.bin`; restore puts
+  them back. A backup holds up to 192 pieces of the disk now (was 64).
+- A move of a logical entry to lower sectors can go over its own old EBR.
+  The kernel reads the old chain until the new one is written, so the
+  data for that sector waits in the journal, as the label sector of
+  Phase 14 (head line `ebr 1`), and goes there after the tables. A stop
+  at each point, then finish or back, leaves the same files (unit test
+  keep mode 3, root test test_logical).
+- Tests: unit test_logical (create, delete, move, renumbering, refusals)
+  and test_rows; FILE logical-create, logical-delete, logical-move,
+  new-extended, refuse-logical, refuse-extended, refuse-badchain; image
+  mbr-badchain; a real Apply on it in test_ops; test_tui section 20 (`n`
+  in the free space of the extended entry); root test test_logical.sh (no
+  disklabel: the refusal; a disklabel: FAT16 and ext2, delete, 18 stopped
+  moves over the EBR).
+
 ### Not phases of disktool
 
 - **arm64 on a real board.** It needs a board, such as a Raspberry Pi 4.

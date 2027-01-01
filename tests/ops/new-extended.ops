@@ -1,0 +1,7 @@
+# image: blank
+# An extended entry, with logical entries in it.
+init mbr
+create mbr0 size=8M type=linux
+create mbr1 size=rest type=extended
+create mbr4 size=10M type=msdata fs=fat16
+create mbr5 size=rest type=linux

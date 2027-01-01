@@ -1,0 +1,4 @@
+# image: mbr-logical
+# Refused: the extended entry is deleted when it is empty, and not
+# changed in any other way.
+resize mbr1 size=200M

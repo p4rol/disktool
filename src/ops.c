@@ -808,6 +808,8 @@ static int
 get_outer(struct dt_disk *d, const struct dt_op *op, int *i, char *err,
     size_t esize)
 {
+	const char *why;
+
 	if (d->table == DT_TAB_NONE)
 		return fail(err, esize, "%s", "the disk has no partition "
 		    "table");
@@ -817,18 +819,57 @@ get_outer(struct dt_disk *d, const struct dt_op *op, int *i, char *err,
 		    d->table == DT_TAB_GPT ? "a" : "an", what(d->table),
 		    d->table == DT_TAB_GPT ? "gpt" : "mbr",
 		    d->table == DT_TAB_GPT ? "gpt" : "mbr");
-	if (op->table == DT_TAB_MBR && op->entry >= 4)
-		return fail(err, esize, "%s", "logical partitions are not in "
-		    "this release");
 	if (op->kind == DT_OP_CREATE)
 		return 0;
 	if ((*i = find_outer(d, op->entry)) == -1)
 		return fail(err, esize, "there is no %s entry %d",
 		    what(d->table), op->entry);
-	if (d->outer[*i].extended && op->kind != DT_OP_FLAGS)
-		return fail(err, esize, "%s", "extended partitions are not in "
-		    "this release");
+	if (d->outer[*i].extended && !dt_logical(d, *i) &&
+	    op->kind != DT_OP_FLAGS && op->kind != DT_OP_DELETE)
+		return fail(err, esize, "MBR entry %d is the extended entry, "
+		    "which holds the logical entries: disktool deletes it when "
+		    "it is empty, and changes only active= of it",
+		    d->outer[*i].index);
+	if ((dt_logical(d, *i) || d->outer[*i].extended) &&
+	    (op->kind == DT_OP_DELETE || op->kind == DT_OP_TYPE ||
+	    op->kind == DT_OP_RESIZE || op->kind == DT_OP_MOVE) &&
+	    (why = dt_logical_bad(d)) != NULL)
+		return fail(err, esize, "disktool does not change this chain "
+		    "of logical entries: %s", why);
 	return 0;
+}
+
+/*
+ * newfs, fsck and the other tools need a device for logical slot i. With
+ * no disklabel on the disk, the kernel shows only the first logical
+ * entry as a letter: spoofmbr() in subr_disk.c adds the start of the
+ * extended entry twice when it follows the chain (spike E0).
+ */
+static int
+logical_device(const struct dt_disk *d, int i, char *err, size_t esize)
+{
+	int idx[DT_MAXOUTER];
+
+	if (!dt_logical(d, i) || d->haslabel)
+		return 0;
+	if (dt_logical_order(d, idx, DT_MAXOUTER) > 0 && idx[0] == i)
+		return 0;
+	return fail(err, esize, "the kernel shows no letter for MBR entry %d, "
+	    "and the tools need one: with no disklabel on the disk, OpenBSD "
+	    "shows only the first logical entry as a letter",
+	    d->outer[i].index);
+}
+
+/* The free spaces outside the extended entry (0), or inside it (1). */
+static int
+frees(const struct dt_disk *d, int logical, struct dt_free *fr)
+{
+	int i, n = 0;
+
+	for (i = 0; i < d->nofree; i++)
+		if (d->ofree[i].logical == logical)
+			fr[n++] = d->ofree[i];
+	return n;
 }
 
 /* Why p may not be changed, or NULL. */
@@ -885,6 +926,14 @@ parse_type(const struct dt_disk *d, const char *s, uint8_t *mbr, char *guid,
 	size_t i;
 
 	*openbsd = 0;
+	if (strcmp(s, "extended") == 0) {
+		if (d->table != DT_TAB_MBR)
+			return fail(err, esize, "%s", "extended entries are for "
+			    "an MBR");
+		*mbr = 0x0f;
+		guid[0] = '\0';
+		return 0;
+	}
 	for (i = 0; i < NTYPES; i++)
 		if (strcmp(s, types[i].name) == 0) {
 			*mbr = types[i].mbr;
@@ -898,9 +947,6 @@ parse_type(const struct dt_disk *d, const char *s, uint8_t *mbr, char *guid,
 			return fail(err, esize, "unknown MBR type \"%s\": give "
 			    "a name (openbsd, efi, msdata, linux, swap) or "
 			    "two hex digits", s);
-		if (v == 0x05 || v == 0x0f || v == 0x85)
-			return fail(err, esize, "%s", "extended partitions are "
-			    "not in this release");
 		if (v == 0xee)
 			return fail(err, esize, "%s", "type EE is for the "
 			    "protective MBR of a GPT disk");
@@ -1681,17 +1727,156 @@ create_part(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	return 0;
 }
 
+/*
+ * A logical entry, in the free space of the extended entry (Phase 15).
+ * Its EBR goes in the sector before it, or at the start of the extended
+ * entry when it is the first. The entries are numbered in the order of
+ * the disk, so mbrN must be the number that the new entry gets.
+ */
+static int
+create_logical(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
+{
+	struct dt_free fr[DT_MAXFREE];
+	struct dt_disk *t;
+	struct dt_outer *o;
+	const struct dt_outer *e;
+	const char *why;
+	uint64_t off, len, lo, hi;
+	uint8_t mbr = 0;
+	char guid[40];
+	int i, j, k, n, nl, openbsd, fs = op->fs, slot, idx[DT_MAXOUTER];
+
+	if (dt_ext_slot(d) == -1)
+		return fail(err, esize, "%s", "logical entries go in an "
+		    "extended entry: make one first, with \"create mbrN "
+		    "type=extended\"");
+	if ((why = dt_logical_bad(d)) != NULL)
+		return fail(err, esize, "disktool does not change this chain "
+		    "of logical entries: %s", why);
+	if (d->nouter >= DT_MAXOUTER)
+		return fail(err, esize, "%s", "too many entries");
+	if (parse_type(d, op->type, &mbr, guid, sizeof(guid), &openbsd, err,
+	    esize) == -1)
+		return -1;
+	if (openbsd)
+		return fail(err, esize, "%s", "the OpenBSD partition cannot be a "
+		    "logical entry: OpenBSD does not boot from one");
+	if (dt_mbr_isext(mbr))
+		return fail(err, esize, "%s", "a logical entry cannot be an "
+		    "extended entry");
+	if (op->hasname || op->bootable != -1)
+		return fail(err, esize, "%s", "name= and bootable= are for GPT "
+		    "entries");
+	if (op->active == 1)
+		return fail(err, esize, "%s", "a logical entry cannot be active: "
+		    "a BIOS boots only from the four entries of the MBR");
+	if (fs == -1)
+		fs = DT_FS_NONE;
+	if (fs != DT_FS_NONE && fs != DT_FS_FAT16 && fs != DT_FS_FAT32 &&
+	    fs != DT_FS_EXT2)
+		return fail(err, esize, "%s", "an MBR or GPT entry takes fs= "
+		    "fat16, fat32, ext2 or none; FFS goes in the disklabel");
+	if (fs == DT_FS_FAT16 && strcmp(op->type, "msdata") == 0)
+		mbr = 0x0e;
+	if (op->hasvlabel && check_vlabel(fs, op->vlabel, err, esize) == -1)
+		return -1;
+	/*
+	 * With no at=, mbrN says where: after the entry that is mbrN-1 now,
+	 * and before the one that is mbrN now.
+	 */
+	nl = dt_logical_order(d, idx, DT_MAXOUTER);
+	k = op->entry - 4;
+	if (k > nl)
+		return fail(err, esize, "the extended entry has %d logical "
+		    "%s: the next one is mbr%d", nl, nl == 1 ? "entry" :
+		    "entries", 4 + nl);
+	e = &d->outer[dt_ext_slot(d)];
+	lo = k == 0 ? e->start : d->outer[idx[k - 1]].start +
+	    d->outer[idx[k - 1]].size;
+	hi = k < nl ? d->outer[idx[k]].ebr : e->start + e->size;
+	/* After another logical entry, the first sector is for the EBR. */
+	n = 0;
+	for (i = 0; i < d->nofree; i++) {
+		if (!d->ofree[i].logical || (op->at[0] == '\0' &&
+		    (d->ofree[i].start < lo || d->ofree[i].start >= hi)))
+			continue;
+		fr[n] = d->ofree[i];
+		for (j = 0; j < nl; j++)
+			if (d->outer[idx[j]].start < fr[n].start) {
+				fr[n].start++;
+				fr[n].size--;
+				break;
+			}
+		n++;
+	}
+	if (n == 0)
+		return fail(err, esize, "the extended entry has no free space "
+		    "for mbr%d%s", op->entry, op->at[0] == '\0' && nl > 0 ?
+		    ": give at= for another place, and the number it gets" :
+		    "");
+	if (place(d, fr, n, op, UINT64_MAX, &off, &len, err, esize) == -1)
+		return -1;
+	if (check_fat(fs, len, d->secsize, err, esize) == -1)
+		return -1;
+
+	if ((t = malloc(sizeof(*t))) == NULL)
+		return fail(err, esize, "%s", "out of memory");
+	*t = *d;
+	slot = t->nouter++;
+	o = &t->outer[slot];
+	memset(o, 0, sizeof(*o));
+	memset(&t->outerfs[slot], 0, sizeof(t->outerfs[0]));
+	o->index = DT_MAXOUTER;
+	o->start = off;
+	o->size = len;
+	o->mbrtype = mbr;
+	o->plan = DT_PLAN_NEW;
+	if (fs != DT_FS_NONE) {
+		o->plan |= DT_PLAN_FORMAT;
+		o->planfs = fs;
+		t->outerfs[slot].kind = fs;
+		if (op->hasvlabel)
+			dt_strlcpy(t->outerfs[slot].label, op->vlabel,
+			    sizeof(t->outerfs[0].label));
+	}
+	if (dt_logical_fix(t, err, esize) == -1 ||
+	    (fs != DT_FS_NONE && logical_device(t, slot, err, esize) == -1)) {
+		free(t);
+		return -1;
+	}
+	if (o->index != op->entry) {
+		k = o->index;
+		free(t);
+		return fail(err, esize, "a logical entry at sector %llu is mbr%d, "
+		    "not mbr%d: logical entries are numbered in the order of "
+		    "the disk", (unsigned long long)off, k, op->entry);
+	}
+	*d = *t;
+	free(t);
+	op->slot = slot;
+	op->off = off;
+	op->len = len;
+	if (fs != DT_FS_NONE) {
+		dt_disk_check(d);
+		give_letter(d, slot, fs, op);
+	}
+	return 0;
+}
+
 static int
 create_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 {
+	struct dt_free fr[DT_MAXFREE];
 	struct dt_outer *o;
 	uint64_t off, len;
 	uint8_t mbr = 0;
 	char guid[40];
-	int i, openbsd, fs = op->fs;
+	int i, nfr, openbsd, ext, fs = op->fs;
 
 	if (get_outer(d, op, &i, err, esize) == -1)
 		return -1;
+	if (d->table == DT_TAB_MBR && op->entry >= 4)
+		return create_logical(d, op, err, esize);
 	if (find_outer(d, op->entry) != -1)
 		return fail(err, esize, "%s entry %d exists: delete it first",
 		    what(d->table), op->entry);
@@ -1710,6 +1895,17 @@ create_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	if (openbsd && d->haslabel)
 		return fail(err, esize, "%s", "the disk has a disklabel "
 		    "outside an OpenBSD partition");
+	ext = d->table == DT_TAB_MBR && dt_mbr_isext(mbr);
+	if (ext && (i = dt_ext_slot(d)) != -1)
+		return fail(err, esize, "the MBR has an extended entry already "
+		    "(MBR entry %d): logical entries go in it",
+		    d->outer[i].index);
+	if (ext && ((fs != -1 && fs != DT_FS_NONE) || op->hasvlabel))
+		return fail(err, esize, "%s", "an extended entry holds logical "
+		    "entries, not a filesystem");
+	if (ext && op->active == 1)
+		return fail(err, esize, "%s", "an extended entry cannot be "
+		    "active: a BIOS boots from an entry with a system");
 	if (fs == -1)
 		fs = DT_FS_NONE;
 	if (fs != DT_FS_NONE && fs != DT_FS_FAT16 && fs != DT_FS_FAT32 &&
@@ -1733,8 +1929,8 @@ create_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		    "GPT entry takes bootable=");
 	if (op->hasname && check_name(op->name, err, esize) == -1)
 		return -1;
-	if (place(d, d->ofree, d->nofree, op, UINT64_MAX, &off, &len, err,
-	    esize) == -1)
+	nfr = frees(d, 0, fr);
+	if (place(d, fr, nfr, op, UINT64_MAX, &off, &len, err, esize) == -1)
 		return -1;
 	if (d->table == DT_TAB_MBR && off + len > 0xffffffffULL)
 		return fail(err, esize, "%s", "an MBR entry must end before "
@@ -1750,6 +1946,10 @@ create_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	o->size = len;
 	o->openbsd = openbsd;
 	o->plan = DT_PLAN_NEW;
+	if (ext) {
+		o->extended = 1;
+		o->ebr = off;
+	}
 	if (d->table == DT_TAB_MBR) {
 		o->mbrtype = mbr;
 		if (op->active == 1) {
@@ -1812,10 +2012,14 @@ delete_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 {
 	struct dt_part *p;
 	char own[DT_MAXPART + 1];
-	int i, k, n = 0;
+	int i, k, n = 0, idx[DT_MAXOUTER];
 
 	if (get_outer(d, op, &i, err, esize) == -1)
 		return -1;
+	if (d->outer[i].extended && !dt_logical(d, i) &&
+	    dt_logical_order(d, idx, DT_MAXOUTER) > 0)
+		return fail(err, esize, "%s", "the extended entry holds logical "
+		    "entries: delete them first");
 	if (outer_free(d, i, "delete", err, esize) == -1)
 		return -1;
 	if (d->outer[i].openbsd) {
@@ -1850,7 +2054,8 @@ delete_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	d->nouter--;
 	if (d->obsd > i)
 		d->obsd--;
-	return 0;
+	/* The logical entries after it get lower numbers. */
+	return dt_logical_fix(d, err, esize);
 }
 
 static int
@@ -1892,6 +2097,12 @@ op_type(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	if (parse_type(d, op->type, &mbr, guid, sizeof(guid), &openbsd, err,
 	    esize) == -1)
 		return -1;
+	if (d->table == DT_TAB_MBR && dt_mbr_isext(mbr))
+		return fail(err, esize, "%s", "an extended entry is made with "
+		    "\"create mbrN type=extended\", not with a new type");
+	if (openbsd && dt_logical(d, i))
+		return fail(err, esize, "%s", "the OpenBSD partition cannot be a "
+		    "logical entry: OpenBSD does not boot from one");
 	if (openbsd != o->openbsd)
 		return fail(err, esize, "%s", "a type to or from OpenBSD: "
 		    "delete the entry and make a new one");
@@ -1919,6 +2130,9 @@ op_flags(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	if (d->table == DT_TAB_GPT && op->active != -1)
 		return fail(err, esize, "%s", "active= is for MBR entries; a "
 		    "GPT entry takes bootable=");
+	if (op->active == 1 && dt_logical(d, i))
+		return fail(err, esize, "%s", "a logical entry cannot be active: "
+		    "a BIOS boots only from the four entries of the MBR");
 	if (op->hasname && check_name(op->name, err, esize) == -1)
 		return -1;
 	op->slot = i;
@@ -2002,7 +2216,8 @@ op_format(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		p->plan |= DT_PLAN_FORMAT;
 		p->planfs = op->fs;
 	} else {
-		if (get_outer(d, op, &i, err, esize) == -1)
+		if (get_outer(d, op, &i, err, esize) == -1 ||
+		    logical_device(d, i, err, esize) == -1)
 			return -1;
 		if (d->outer[i].openbsd)
 			return fail(err, esize, "%s", "the OpenBSD partition "
@@ -2049,7 +2264,8 @@ op_check(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		plan = &p->plan;
 		op->slot = op->letter - 'a';
 	} else {
-		if (get_outer(d, op, &i, err, esize) == -1)
+		if (get_outer(d, op, &i, err, esize) == -1 ||
+		    logical_device(d, i, err, esize) == -1)
 			return -1;
 		if ((p = outer_letter(d, i)) != NULL &&
 		    (p->use & (DT_USE_MOUNTED | DT_USE_SWAP)))
@@ -2108,7 +2324,8 @@ op_relabel(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		if (p->origin == DT_FROM_OUTER)
 			other = &d->outerfs[p->outer];
 	} else {
-		if (get_outer(d, op, &i, err, esize) == -1)
+		if (get_outer(d, op, &i, err, esize) == -1 ||
+		    logical_device(d, i, err, esize) == -1)
 			return -1;
 		if (d->outer[i].openbsd)
 			return fail(err, esize, "%s", "the OpenBSD partition "
@@ -2176,7 +2393,8 @@ op_uuid(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		if (p->origin == DT_FROM_OUTER)
 			other = &d->outerfs[p->outer];
 	} else {
-		if (get_outer(d, op, &i, err, esize) == -1)
+		if (get_outer(d, op, &i, err, esize) == -1 ||
+		    logical_device(d, i, err, esize) == -1)
 			return -1;
 		if (d->outer[i].openbsd)
 			return fail(err, esize, "%s", "the OpenBSD partition "
@@ -2436,9 +2654,13 @@ static uint64_t
 room_outer(const struct dt_disk *d, int i)
 {
 	const struct dt_outer *o = &d->outer[i], *q;
-	uint64_t end, oend = o->start + o->size;
+	uint64_t end, oend = o->start + o->size, lo;
 	int k;
 
+	if (dt_logical(d, i)) {
+		dt_logical_room(d, i, &lo, &end);
+		return end > o->start ? end - o->start : 0;
+	}
 	if (d->table == DT_TAB_GPT)
 		end = d->gpt_last + 1;
 	else
@@ -2737,7 +2959,8 @@ resize_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	} else {
 		if (outer_free(d, i, "resize", err, esize) == -1 ||
 		    resizable(d, &d->outerfs[i], who, 1, grow, len, err,
-		    esize) == -1)
+		    esize) == -1 || (d->outerfs[i].kind != DT_FS_NONE &&
+		    logical_device(d, i, err, esize) == -1))
 			return -1;
 		op->was_fs = d->outerfs[i].kind;
 		p = outer_letter(d, i);
@@ -2985,6 +3208,8 @@ dt_move_tables(struct dt_disk *d, int letter, int entry, uint64_t dst,
 	d->outer[i].start = dst;
 	if (!(d->outer[i].plan & DT_PLAN_NEW))
 		d->outer[i].plan |= DT_PLAN_MOVE;
+	if (dt_logical(d, i))
+		return dt_logical_fix(d, err, esize);
 	return 0;
 }
 
@@ -3168,7 +3393,19 @@ move_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	if (at == o->start)
 		return fail(err, esize, "%s starts at sector %llu already", who,
 		    (unsigned long long)at);
-	if (d->table == DT_TAB_GPT) {
+	if (dt_logical(d, i)) {
+		dt_logical_room(d, i, &lo, &hi);
+		if (at < lo || at > hi || o->size > hi - at)
+			return fail(err, esize, "%s (%llu sectors) does not fit "
+			    "at sector %llu: a logical entry stays between the "
+			    "entries next to it, in sectors %llu to %llu", who,
+			    (unsigned long long)o->size, (unsigned long long)at,
+			    (unsigned long long)lo,
+			    (unsigned long long)(hi - 1));
+		if (d->outerfs[i].kind != DT_FS_NONE &&
+		    logical_device(d, i, err, esize) == -1)
+			return -1;
+	} else if (d->table == DT_TAB_GPT) {
 		lo = d->gpt_first;
 		hi = d->gpt_last + 1;
 	} else {
@@ -3182,7 +3419,7 @@ move_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		    "sector %llu: the entries can use sectors %llu to %llu",
 		    who, (unsigned long long)o->size, (unsigned long long)at,
 		    (unsigned long long)lo, (unsigned long long)(hi - 1));
-	for (k = 0; k < d->nouter; k++) {
+	for (k = 0; !dt_logical(d, i) && k < d->nouter; k++) {
 		q = &d->outer[k];
 		if (k == i || (d->table == DT_TAB_MBR && ((q->index >= 4 &&
 		    !q->extended) || q->mbrtype == 0xee)))
@@ -3210,6 +3447,9 @@ move_outer(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	op->was_fs = fs->kind;
 	op->area = o->openbsd;
 	op->bootagain = o->openbsd && d->biosboot;
+	/* Its old EBR, which a move down writes data over: see move.c. */
+	op->keepebr = dt_logical(d, i) && o->ebr >= at && o->ebr < at +
+	    o->size ? o->ebr : 0;
 	return dt_move_tables(d, 0, o->index, at, err, esize);
 }
 
@@ -3253,6 +3493,12 @@ dt_move_room(const struct dt_disk *d, int letter, int entry, uint64_t *lo,
 		o = &d->outer[i];
 		off = o->start;
 		end = o->start + o->size;
+		if (dt_logical(d, i)) {
+			dt_logical_room(d, i, lo, hi);
+			if (*hi < end)
+				*hi = end;
+			return;
+		}
 		*lo = d->table == DT_TAB_GPT ? d->gpt_first : 1;
 		*hi = d->table == DT_TAB_GPT ? d->gpt_last + 1 : 0xffffffffULL;
 		if (*hi > d->nsect)
@@ -3374,10 +3620,11 @@ op_copy(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	struct dt_part *p;
 	struct dt_outer *o;
 	struct dt_op sub;
+	struct dt_free fr[DT_MAXFREE];
 	uint64_t off, len;
 	uint8_t mbr = 0;
 	char guid[40] = "", who[16];
-	int i, openbsd = 0, kind;
+	int i, nfr, openbsd = 0, kind;
 
 	if (op->from[0] == '\0') {
 		if (dt_copy_source(d, op, err, esize) == -1)
@@ -3480,7 +3727,8 @@ op_copy(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 		} else
 			return fail(err, esize, "a copy of %s to %s needs type=, "
 			    "the type of the new entry", sp->name, who);
-		if (place(d, d->ofree, d->nofree, &sub, UINT64_MAX, &off, &len,
+		nfr = frees(d, 0, fr);
+		if (place(d, fr, nfr, &sub, UINT64_MAX, &off, &len,
 		    err,
 		    esize) == -1)
 			return -1;
@@ -3822,6 +4070,9 @@ op_recover(struct dt_disk *d, struct dt_op *op, char *err, size_t esize)
 	c.hasmount = c.hasvlabel = 0;
 	c.mount[0] = c.vlabel[0] = '\0';
 	c.active = c.bootable = -1;
+	if (op->letter == 0 && d->table == DT_TAB_MBR && op->entry >= 4)
+		return fail(err, esize, "%s", "recover writes MBR entries 0 to 3, "
+		    "not logical entries");
 	if (parse_amount(op->at, d, 0, 0, &at, err, esize) == -1)
 		return -1;
 	if (op->letter != 0) {
@@ -4614,6 +4865,80 @@ area_move_steps(const struct dt_disk *before, const struct dt_disk *after,
 	return n;
 }
 
+/*
+ * The extended boot records that a change of the MBR writes, and the
+ * logical entries that get other numbers (Phase 15).
+ */
+static int
+ebr_steps(const struct dt_disk *before, const struct dt_disk *after,
+    char (*out)[DT_INFOLEN], int n, int max)
+{
+	const struct dt_outer *o, *nx, *p, *pn, *e;
+	int bi[DT_MAXOUTER], ai[DT_MAXOUTER], nb = 0, na, k, j, x, bx;
+	char typ[48], next[48], re[DT_INFOLEN];
+	size_t len = 0;
+
+	if (after->table != DT_TAB_MBR || (x = dt_ext_slot(after)) == -1)
+		return n;
+	e = &after->outer[x];
+	bx = dt_ext_slot(before);
+	if (bx != -1)
+		nb = dt_logical_order(before, bi, DT_MAXOUTER);
+	na = dt_logical_order(after, ai, DT_MAXOUTER);
+	if (na == 0) {
+		if (bx == -1 || before->outer[bx].start != e->start || nb > 0)
+			n = step(out, n, max, "MBR: an empty extended boot "
+			    "record in sector %llu, the start of the extended "
+			    "entry", (unsigned long long)e->start);
+		return n;
+	}
+	for (k = 0; k < na; k++) {
+		o = &after->outer[ai[k]];
+		nx = k + 1 < na ? &after->outer[ai[k + 1]] : NULL;
+		p = pn = NULL;
+		for (j = 0; j < nb; j++)
+			if (before->outer[bi[j]].ebr == o->ebr) {
+				p = &before->outer[bi[j]];
+				pn = j + 1 < nb ? &before->outer[bi[j + 1]] :
+				    NULL;
+				break;
+			}
+		if (p != NULL && p->start == o->start && p->size == o->size &&
+		    p->mbrtype == o->mbrtype && (pn == NULL) == (nx == NULL) &&
+		    (nx == NULL || (pn->ebr == nx->ebr &&
+		    pn->start == nx->start && pn->size == nx->size)))
+			continue;
+		dt_outer_type(after, ai[k], typ, sizeof(typ));
+		if (nx != NULL)
+			snprintf(next, sizeof(next), "the next one is in sector "
+			    "%llu", (unsigned long long)nx->ebr);
+		else
+			snprintf(next, sizeof(next), "%s", "it is the last one");
+		n = step(out, n, max, "MBR: the extended boot record in sector "
+		    "%llu: logical entry %d, sectors %llu to %llu, type %s; %s",
+		    (unsigned long long)o->ebr, o->index,
+		    (unsigned long long)o->start,
+		    (unsigned long long)(o->start + o->size - 1), typ, next);
+	}
+	/* Numbers in the order of the disk: an entry before gives a new one. */
+	re[0] = '\0';
+	for (k = 0; k < na; k++) {
+		o = &after->outer[ai[k]];
+		for (j = 0; j < nb; j++) {
+			p = &before->outer[bi[j]];
+			if (p->start == o->start && p->size == o->size &&
+			    p->index != o->index && len < sizeof(re))
+				len += (size_t)snprintf(re + len, sizeof(re) -
+				    len, "%smbr%d is now mbr%d", len > 0 ?
+				    ", " : "", p->index, o->index);
+		}
+	}
+	if (re[0] != '\0')
+		n = step(out, n, max, "logical entries are numbered in the order "
+		    "of the disk: %s", re);
+	return n;
+}
+
 static int
 move_steps(const struct dt_disk *before, const struct dt_disk *after,
     const struct dt_op *op, char (*out)[DT_INFOLEN], int n, int max)
@@ -4664,7 +4989,17 @@ move_steps(const struct dt_disk *before, const struct dt_disk *after,
 	n = step(out, n, max, "journal: %s, after each piece%s", jn,
 	    shift < chunk && shift < op->len ? "; each piece goes in it "
 	    "first, as the move is shorter than a piece" : "");
+	if (op->keepebr != 0)
+		n = step(out, n, max, "the data for sector %llu waits in the "
+		    "journal: that sector holds the extended boot record of %s "
+		    "until the tables show the new place",
+		    (unsigned long long)op->keepebr, who);
 	n = step(out, n, max, "%s (after the last piece)", table);
+	if (o != NULL)
+		n = ebr_steps(before, after, out, n, max);
+	if (op->keepebr != 0)
+		n = step(out, n, max, "sector %llu: its data, from the journal",
+		    (unsigned long long)op->keepebr);
 	if (o != NULL)
 		for (k = 0; k < after->npart; k++) {
 			q = &after->part[k];
@@ -5023,6 +5358,7 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 			    o->name[0] != '\0' ? "\"" : "",
 			    o->active ? (after->table == DT_TAB_GPT ?
 			    ", bootable" : ", active") : "");
+			n = ebr_steps(before, after, out, n, max);
 			n = added_step(after, op, o->index, out, n, max);
 			if (o->plan & DT_PLAN_FORMAT)
 				n = mkfs_steps(after, 0, o->index, o->planfs,
@@ -5050,6 +5386,7 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 			    "%llu to %llu)", w, o->index,
 			    (unsigned long long)o->start,
 			    (unsigned long long)(o->start + o->size - 1));
+			n = ebr_steps(before, after, out, n, max);
 			if (op->dropped != 0)
 				n = step(out, n, max, "disklabel: delete %c, "
 				    "the letter of %s entry %d", op->dropped, w,
@@ -5267,6 +5604,9 @@ dt_op_steps(const struct dt_disk *before, const struct dt_disk *after,
 	default:
 		break;
 	}
+	if (op->entry >= 0 && (op->kind == DT_OP_TYPE ||
+	    op->kind == DT_OP_RESIZE || op->kind == DT_OP_FLAGS))
+		n = ebr_steps(before, after, out, n, max);
 	/* A label written on a disk that has grown (see dt_op_apply). */
 	if (op->kind != DT_OP_AREA && !(op->kind == DT_OP_RESIZE &&
 	    op->letter == 0 && after->outer[op->slot].openbsd) &&

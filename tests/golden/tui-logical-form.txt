@@ -1,0 +1,24 @@
+ disktool  mbr-logical.img  512.0M  MBR  duid 9999999999999999
+lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x testxNTFSxLinux        xa   x                                                x
+mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj
+ Partlq new logical entry qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+ diskx                                                                    x
+ MBR x free space: sectors 196800 to 327743 (63.9M)                       x
+ MBR x                                                                    x
+   MBx         entry: < mbr6 >                                            x
+   MBx          size: rest                                                x
+   frx  start sector: 198656                                              x
+ MBR x          type: < msdata >                                          x
+   a x    filesystem: < none >                                            x
+   frx        active: < no >                                              x
+   c x         label:                                                     x
+     x                                                                    x
+     x up/down: field   left/right: choice   type: text                   x
+     x                                                                    x
+     mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq enter: queue it   esc: cancel qj
+
+
+ queue: empty                                                           preview
+
+ n new  d delete  f format  r resize  t type  u undo  a apply  ? help  q quit

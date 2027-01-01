@@ -57,6 +57,8 @@ struct dt_outer {
 	uint64_t	 attrs;		/* GPT attributes */
 	int		 active;	/* MBR flag 0x80, or GPT "bootable" */
 	int		 extended;	/* MBR extended partition (a container) */
+	uint64_t	 ebr;		/* logical: the sector of its extended
+					   boot record; extended: its start */
 	int		 openbsd;	/* the OpenBSD partition of this disk */
 	int		 letter;	/* label letter that shows it, or 0 */
 	int		 plan;		/* DT_PLAN_*: what the queue does to it */
@@ -185,6 +187,7 @@ struct dt_part {
 struct dt_free {
 	uint64_t	 start;
 	uint64_t	 size;
+	int		 logical;	/* in the extended entry of an MBR */
 };
 
 struct dt_disk {
@@ -301,6 +304,18 @@ int		 dt_mbr_valid(const uint8_t *);
 int		 dt_mbr_protective(const uint8_t *, uint64_t, const char **);
 int		 dt_mbr_read(const struct dt_src *, const uint8_t *,
 		    struct dt_disk *);
+int		 dt_mbr_isext(uint8_t);
+int		 dt_ext_slot(const struct dt_disk *);
+int		 dt_logical(const struct dt_disk *, int);
+int		 dt_logical_order(const struct dt_disk *, int *, int);
+const char	*dt_logical_bad(const struct dt_disk *);
+int		 dt_logical_fix(struct dt_disk *, char *, size_t);
+void		 dt_logical_room(const struct dt_disk *, int, uint64_t *,
+		    uint64_t *);
+int		 dt_ebr_in(const struct dt_disk *, uint64_t);
+int		 dt_ebr_build(const struct dt_disk *, int,
+		    const struct dt_disk *, const uint8_t *, uint8_t *,
+		    uint64_t *);
 
 /* gpt.c */
 int		 dt_gpt_read(const struct dt_src *, struct dt_disk *);
@@ -527,6 +542,9 @@ struct dt_op {
 	uint64_t	 was_len;	/* resize: the old size */
 	uint64_t	 fs_bytes;	/* resize of FFS: what growfs makes */
 	uint64_t	 was_off;	/* move: the old start */
+	uint64_t	 keepebr;	/* move of a logical entry: its old
+					   EBR, which the data goes over;
+					   0 when none */
 	struct dt_srcpart src;		/* copy: what it copies */
 	int		 layout;	/* auto: the table of dt_auto_layout */
 	uint64_t	 ramused;	/* auto: the RAM it was made for */
@@ -624,7 +642,7 @@ int		 dt_apply_check(const struct dt_disk *, const struct dt_queue *,
 		    char *, size_t);
 int		 dt_apply(struct dt_run *, struct dt_disk *,
 		    const struct dt_queue *);
-#define DT_MAXRANGE	64
+#define DT_MAXRANGE	192
 #define DT_MAXTIMES	(1 << 20)	/* pieces of one range that repeats */
 struct dt_range {
 	char		 file[40];	/* in the backup folder */
@@ -677,6 +695,9 @@ struct dt_journal {
 	uint64_t	 area;		/* a move of the OpenBSD entry: the old
 					   start of its area; else UINT64_MAX */
 	int		 boot;		/* installboot again after it */
+	int		 ebr;		/* a logical entry: keep is its old
+					   extended boot record, and its data
+					   waits in the journal */
 	/* The state, in two slots that are written in turn. */
 	uint64_t	 seq;
 	int		 state;		/* enum dt_jstate */

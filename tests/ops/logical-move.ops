@@ -1,0 +1,5 @@
+# image: mbr-logical
+# Down over its own extended boot record (the data for that sector waits
+# in the journal), then larger.
+move mbr5 at=131202
+resize mbr5 size=rest

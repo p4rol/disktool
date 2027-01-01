@@ -1,0 +1,44 @@
+mbr-logical.img: 2 operations from logical-create.ops; nothing is written
+Before it writes, Apply saves the tables of mbr-logical.img in /var/backups/disktool/.
+
+1. create mbr6 size=20M type=linux fs=ext2
+   MBR: add entry 6: sectors 198656 to 239615 (20.0M), type 83 Linux
+   MBR: the extended boot record in sector 131263: logical entry 5, sectors 131264 to 196799, type 82 Linux swap; the next one is in sector 198655
+   MBR: the extended boot record in sector 198655: logical entry 6, sectors 198656 to 239615, type 83 Linux; it is the last one
+   disklabel: add i for MBR entry 6 (newfs and fsck need a device)
+   clear the first 512K, so that no old superblock is found
+   newfs_ext2fs mbr-logical.img:i
+   fsck_ext2fs -p mbr-logical.img:i
+
+2. create mbr7 size=10M type=msdata fs=fat16
+   MBR: add entry 7: sectors 241664 to 262143 (10.0M), type 0E FAT16 LBA
+   MBR: the extended boot record in sector 198655: logical entry 6, sectors 198656 to 239615, type 83 Linux; the next one is in sector 241663
+   MBR: the extended boot record in sector 241663: logical entry 7, sectors 241664 to 262143, type 0E FAT16 LBA; it is the last one
+   disklabel: add j for MBR entry 7 (newfs and fsck need a device)
+   clear the first 512K, so that no old superblock is found
+   newfs_msdos -F 16 -c 1 -a 80 mbr-logical.img:j
+   fsck_msdos -n mbr-logical.img:j (newfs_msdos can exit 0 on a bad filesystem)
+
+The disk after the queue:
+
+mbr-logical.img: 1048576 sectors of 512 bytes (512.0M), MBR
+  duid 9999999999999999
+
+  MBR  type                       start         size           fs     notes
+  0    83 Linux                      64        65536    32.0M  ext2   label "testext"
+  1    0F Extended LBA            65600       262144   128.0M
+  3*   A6 OpenBSD                327744       720832   352.0M         holds the disklabel
+  4    07 NTFS/exFAT              65664        65536    32.0M  ntfs   logical
+  5    82 Linux swap             131264        65536    32.0M         logical
+  6    83 Linux                  198656        40960    20.0M  ext2   queued: new, with ext2; letter i in the disklabel; logical
+  7    0E FAT16 LBA              241664        20480    10.0M  fat16  queued: new, with fat16; letter j in the disklabel; logical
+  free                           262144        65600    32.0M         logical
+
+  disklabel in sector 327745: OpenBSD area 327744 to 1048576 (352.0M)
+  part fstype        offset         size           fs         used     free  mount        notes
+  a    4.2BSD        327744        65536    32.0M
+  c    unused             0      1048576   512.0M
+  i    ext2fs        198656        40960    20.0M                                         queued: new; from MBR 6
+  j    MSDOS         241664        20480    10.0M                                         queued: new; from MBR 7
+  free               393280       655296   320.0M
+exit 0
