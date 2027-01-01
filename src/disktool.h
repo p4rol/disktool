@@ -26,7 +26,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define DT_VERSION	"1.1.0"
+#define DT_VERSION	"1.6.0"
 
 #define DT_MAXOUTER	192	/* 128 GPT entries, or 4 MBR + logical */
 #define DT_MAXPART	16	/* disklabel partitions a to p */

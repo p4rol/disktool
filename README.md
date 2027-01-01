@@ -22,6 +22,11 @@ Version 1.1.0 adds Phase 10 of the plan: refresh, a progress line,
 relabel, a new DUID, and mount and unmount from the screen. A new disk
 asks first if it is for data or to boot.
 
+Version 1.6.0 adds Phases 11 to 15 of the plan. A plugged-in disk gets
+its own tab, and `uuid` gives a new UUID or volume ID. `find` and
+`recover` bring back lost partitions. The OpenBSD partition moves with
+its disklabel, and an MBR can hold extended and logical entries.
+
 ## Install
 
 On OpenBSD 8.0:

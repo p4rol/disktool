@@ -1,7 +1,7 @@
  disktool  gpt-efi.img  512.0M  GPT  duid 5555555555555555
 lqlq help qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkqk
 x x                                                                          x x
-mqx disktool 1.1.0 shows the partitions of the disks, and makes a queue of   xqj
+mqx disktool 1.6.0 shows the partitions of the disks, and makes a queue of   xqj
  Px   changes. Apply shows the steps of the queue; y in that box runs them,  x
  dx   after you type the name of the disk. A * after an MBR entry marks the  x
  Gx   active entry: the MBR boot code starts it.                             x

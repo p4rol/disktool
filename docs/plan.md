@@ -2777,6 +2777,10 @@ filesystems in logical entries pass their checks.
   disklabel: the refusal; a disklabel: FAT16 and ext2, delete, 18 stopped
   moves over the EBR).
 
+**1.6.0, 2027-01-01.** The user released 1.6.0 with Phases 11 to 15 in
+it. Versions 1.2.0 to 1.5.0 were not released on their own. Gates G5 and
+G6 have no results in this plan.
+
 A fault found by the user before the release, on a USB stick: after
 `init none`, an old disklabel stayed in sector 2049. A queue of `init
 mbr`, `create mbr3 size=rest type=openbsd` and a letter with FFS2 wrote
