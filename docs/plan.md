@@ -2779,7 +2779,7 @@ filesystems in logical entries pass their checks.
 
 **1.6.0, 2027-01-01.** The user released 1.6.0 with Phases 11 to 15 in
 it. Versions 1.2.0 to 1.5.0 were not released on their own. Gates G5 and
-G6 have no results in this plan.
+G6 had no results at the release.
 
 A fault found by the user before the release, on a USB stick: after
 `init none`, an old disklabel stayed in sector 2049. A queue of `init
@@ -2791,6 +2791,16 @@ the entry (the steps say so), and the backup holds that sector. `recover`
 is as before: it brings the disklabel back. Tests: image old-label, FILE
 old-label, a real Apply on it in test_ops, and test_apply test 14 on a
 vnd disk, which fails without the change with the user's message.
+
+### Gate G5 results, 2027-01-02
+
+The user passed gate G5 with an 8 GB USB stick on a real OpenBSD machine.
+
+- With a build from before 1.6.0, the user deleted the MBR of the stick.
+- A queue of `init mbr`, `create mbr3 size=rest type=openbsd` and a
+  letter with FFS2 stopped at the read back, before newfs. This is the
+  fault above: an old disklabel from earlier use of the stick.
+- With 1.6.0 the queue ran to its end, and the stick has FFS2.
 
 ### Not phases of disktool
 
